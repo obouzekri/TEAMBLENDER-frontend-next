@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { buildPageMetadata, getLanguageAlternates, getPublicSeoLocales, getPublicSeoRedirectPath, getRobotsDisallowPaths, getRobotsRules, PRIVATE_SEO_PATHS, PUBLIC_PAGE_COPY, PUBLIC_SEO_PATHS } from '../lib/seo.js';
 import { getPricingStructuredData, getPublicStructuredData } from '../lib/structuredData.js';
 import { getPricingPlansFallback } from '../lib/pricingFallbackPlans.js';
-import { CHALLENGE_CATALOG, getCatalogChallenge, getCatalogChallenges } from '../lib/challengeCatalog.js';
+import { CHALLENGE_CATALOG, getCatalogChallenge, getCatalogChallenges, getChallengeCatalogPathByKey } from '../lib/challengeCatalog.js';
 import { HOME_FAQ_BY_LOCALE, TEAM_BUILDING_CONTENT } from '../lib/teamBuildingContent.js';
-import { getTeamBuildingGuide } from '../lib/teamBuildingGuides.js';
+import { getTeamBuildingGuide, getTeamBuildingGuidesForLocale, getTeamBuildingHub } from '../lib/teamBuildingGuides.js';
 import { SUPPORTED_LOCALES, getLocalizedPathRedirect, stripLocaleFromPath, withLocalePath } from '../lib/i18n/routing.js';
 
 const previousEnvironment = process.env.VERCEL_ENV;
@@ -84,21 +84,22 @@ try {
         assert.equal(homepageFaq, undefined);
       }
       const article = data['@graph'].find((node) => node['@type'] === 'Article');
-      const guide = path === '/team-building' ? TEAM_BUILDING_CONTENT[locale]
+      const guide = path === '/team-building' ? getTeamBuildingHub(locale)
         : getTeamBuildingGuide(path.replace('/team-building/', ''), locale);
       if (guide) {
         if (locale === 'ar') {
           assert.match(guide.title, /[\u0600-\u06ff]/);
-          assert.ok(guide.steps.every(({ title, text }) => /[\u0600-\u06ff]/.test(title) && /[\u0600-\u06ff]/.test(text)));
+          assert.match(guide.answer, /[\u0600-\u06ff]/);
           assert.ok(guide.faq.every(({ question, answer }) => /[\u0600-\u06ff]/.test(question) && /[\u0600-\u06ff]/.test(answer)));
         }
         assert.equal(article.headline, guide.title);
-        assert.equal(article.description, guide.intro);
+        assert.equal(article.description, guide.answer);
         assert.deepEqual(article.keywords, copy.keywords);
         assert.equal(article.mainEntityOfPage['@id'], webpage['@id']);
         assert.equal(webpage.mainEntity['@id'], article['@id']);
         assert.equal(article.author['@id'], data['@graph'][0]['@id']);
-        assert.deepEqual(article.articleSection, [guide.formatsTitle, guide.stepsTitle, guide.examplesTitle, guide.faqTitle]);
+        assert.deepEqual(article.articleSection, guide.articleSections);
+        assert.ok(guide.articleSections.every(Boolean), `${locale} ${path}: section without title`);
         assert.equal(article.datePublished, undefined, 'Do not invent publication dates');
       } else {
         assert.equal(article, undefined, 'Only editorial guides are articles');
@@ -133,6 +134,27 @@ try {
   assert.equal(getLocalizedPathRedirect('fr', '/team-building/a-distance'), null);
   assert.equal(getLanguageAlternates('/team-building/hybride').en, 'https://www.teamblender.io/en/team-building/hybrid');
   assert.equal(buildPageMetadata('/en/team-building/remote', 'en').alternates.canonical, 'https://www.teamblender.io/en/team-building/remote');
+
+  // Guides longs : URL anglaises traduites, plus de 1 200 mots, réponse directe courte, défis cités existants.
+  assert.equal(withLocalePath('en', '/team-building/seminaire'), '/en/team-building/company-offsite');
+  assert.equal(stripLocaleFromPath('/en/team-building/meeting-icebreakers'), '/team-building/brise-glace-reunion');
+  assert.equal(withLocalePath('en', '/team-building/gratuit'), '/en/team-building/free');
+  const countWords = (text) => String(text).trim().split(/\s+/).filter(Boolean).length;
+  for (const slug of ['idees-a-distance', 'brise-glace-reunion', 'gratuit', 'seminaire']) {
+    assert.ok(PUBLIC_SEO_PATHS.includes(`/team-building/${slug}`), slug);
+    for (const locale of ['fr', 'en', 'ar']) {
+      const guide = getTeamBuildingGuide(slug, locale);
+      assert.ok(guide, `${locale} ${slug}`);
+      const texts = [guide.title, guide.answer, ...guide.faq.flatMap(({ question, answer }) => [question, answer]),
+        ...guide.sections.flatMap((section) => [section.title, ...(section.paragraphs || []), ...(section.after || []),
+          ...(section.items || []).flatMap(({ title, text }) => [title, text])])];
+      if (locale !== 'ar') assert.ok(texts.reduce((total, text) => total + countWords(text), 0) > 1200, `${locale} ${slug}: under 1,200 words`);
+      assert.ok(countWords(guide.answer) <= 70, `${locale} ${slug}: direct answer too long`);
+      for (const item of guide.sections.flatMap((section) => section.items || []).filter(({ challenge }) => challenge)) {
+        assert.ok(getChallengeCatalogPathByKey(item.challenge), `${locale} ${slug}: unknown challenge ${item.challenge}`);
+      }
+    }
+  }
 
   // Image de partage dans la langue de la page.
   for (const locale of SUPPORTED_LOCALES) {
@@ -251,7 +273,7 @@ if (process.argv.includes('--http')) {
             await details.locator('summary').click();
             assert.equal(await details.locator('p').innerText(), question.acceptedAnswer.text);
           }
-          assert.equal(await page.locator('#related-guides + ul a').count(), 3);
+          assert.equal(await page.locator('#related-guides + ul a').count(), getTeamBuildingGuidesForLocale(locale).length);
         } else {
           assert.equal(article, undefined);
         }
