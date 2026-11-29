@@ -1,5 +1,5 @@
 import './globals.css';
-import { IBM_Plex_Sans_Arabic } from 'next/font/google';
+import { Familjen_Grotesk, IBM_Plex_Sans_Arabic } from 'next/font/google';
 import TrackingConsentGate from '@/components/TrackingConsentGate';
 import ExternalNotificationGuard from '@/components/ExternalNotificationGuard';
 import ThemeController from '@/components/ThemeController';
@@ -25,6 +25,16 @@ const arabicFont = IBM_Plex_Sans_Arabic({
   preload: false,
   variable: '--font-arabic',
 });
+
+// Police d'affichage de la page d'accueil (titres) : utilisée seulement par HomeLanding.module.css.
+const displayFont = Familjen_Grotesk({
+  subsets: ['latin', 'latin-ext'],
+  weight: ['500', '600', '700'],
+  display: 'swap',
+  preload: false,
+  variable: '--font-home-display',
+});
+
 export async function generateMetadata() {
   const { pathname, locale } = await getSeoRequest();
   return {
@@ -45,7 +55,7 @@ export default async function RootLayout({ children }) {
   const { pathname, locale } = await getSeoRequest();
 
   return (
-    <html lang={locale} dir={getLocaleMeta(locale).dir} className={arabicFont.variable} suppressHydrationWarning>
+    <html lang={locale} dir={getLocaleMeta(locale).dir} className={`${arabicFont.variable} ${displayFont.variable}`} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{

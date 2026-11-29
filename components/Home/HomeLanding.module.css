@@ -1,0 +1,1008 @@
+/*
+ * Page d'accueil, direction « cinq autour d'une table ».
+ * Papier chaud, encre, une seule couleur d'action (le bleu de la marque) et une touche corail
+ * réservée au temps (minuteur, minutes du déroulé). Les cinq « places » ont chacune une teinte,
+ * reprise dans l'illustration, les profils et le dernier appel à l'action.
+ * Propriétés logiques partout (inline/block) : la mise en page s'inverse seule en arabe.
+ */
+
+.home {
+  --hm-paper: #f7f4ee;
+  --hm-paper-2: #efe9de;
+  --hm-surface: #fffdf9;
+  --hm-ink: #17181c;
+  --hm-ink-soft: #4b4f58;
+  --hm-ink-muted: #5f636b;
+  --hm-line: #ddd5c6;
+  --hm-line-strong: #c9bfac;
+  --hm-brand: #2f62ff;
+  --hm-brand-hover: #1f46d2;
+  --hm-on-brand: #ffffff;
+  --hm-warm: #ff6a3d;
+  --hm-warm-ink: #b93a12;
+  --hm-live: #12805f;
+  --hm-final-bg: #17181c;
+  --hm-final-ink: #f7f4ee;
+  --hm-final-soft: #c4c0b7;
+  --hm-seat-1: #ff6a3d;
+  --hm-seat-2: #2f62ff;
+  --hm-seat-3: #1f9d7a;
+  --hm-seat-4: #e3a008;
+  --hm-seat-5: #7c3aed;
+  /* Texte des pastilles : encre sur les teintes claires, blanc sur les foncées (contraste ≥ 4.5). */
+  --hm-seat-ink-1: #17181c;
+  --hm-seat-ink-2: #ffffff;
+  --hm-seat-ink-3: #17181c;
+  --hm-seat-ink-4: #17181c;
+  --hm-seat-ink-5: #ffffff;
+  --hm-display: var(--font-home-display), var(--font-display);
+  --hm-track-tight: -0.025em;
+  --hm-gutter: clamp(1rem, 4vw, 3rem);
+  --hm-section-pad: clamp(4rem, 9vw, 7.5rem);
+
+  display: block;
+  /* Annule le padding mobile que 16-landing-refinements-and-admin.css impose à <main> (en !important). */
+  padding: 0 !important;
+  max-inline-size: none;
+  background: var(--hm-paper);
+  color: var(--hm-ink);
+  overflow-x: clip;
+}
+
+:global(:root[data-theme='dark']) .home {
+  --hm-paper: #121317;
+  --hm-paper-2: #1a1b21;
+  --hm-surface: #202128;
+  --hm-ink: #f2efe8;
+  --hm-ink-soft: #b9b6ae;
+  --hm-ink-muted: #9d9a93;
+  --hm-line: #2e2f37;
+  --hm-line-strong: #43444d;
+  --hm-brand: #6f8dff;
+  --hm-brand-hover: #91a8ff;
+  --hm-on-brand: #0d1020;
+  --hm-warm: #ff7d55;
+  --hm-warm-ink: #ff9b7a;
+  --hm-live: #45d19f;
+  --hm-final-bg: #f2efe8;
+  --hm-final-ink: #17181c;
+  --hm-final-soft: #4b4f58;
+  --hm-seat-2: #6f8dff;
+  --hm-seat-3: #3cc39b;
+  --hm-seat-4: #f2b705;
+  --hm-seat-5: #a78bfa;
+  --hm-seat-ink-2: #17181c;
+  --hm-seat-ink-5: #17181c;
+}
+
+/* Arabe : police arabe pour les titres, pas d'espacement négatif (il casse les ligatures). */
+:global(html:lang(ar)) .home {
+  --hm-display: var(--font-arabic), var(--font-display);
+  --hm-track-tight: 0;
+}
+
+.wrap {
+  inline-size: min(100% - 2 * var(--hm-gutter), 76rem);
+  margin-inline: auto;
+}
+
+/* ---------- Typographie partagée ---------- */
+
+.kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--hm-warm-ink);
+}
+
+.kicker::before {
+  content: '';
+  inline-size: 1.25rem;
+  block-size: 2px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.sectionTitle {
+  margin: 0;
+  max-inline-size: 22ch;
+  font-family: var(--hm-display);
+  font-size: clamp(2rem, 3.6vw, 3rem);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: var(--hm-track-tight);
+  color: var(--hm-ink);
+  text-wrap: balance;
+}
+
+:global(html:lang(ar)) .sectionTitle {
+  line-height: 1.35;
+}
+
+.sectionLead {
+  margin: 0;
+  max-inline-size: 38rem;
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  color: var(--hm-ink-soft);
+}
+
+.note {
+  margin: 1.5rem 0 0;
+  max-inline-size: 38rem;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--hm-ink-muted);
+}
+
+.inlineLink {
+  color: var(--hm-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+.inlineLink:hover {
+  color: var(--hm-brand);
+}
+
+.arrow {
+  inline-size: 1rem;
+  block-size: 1rem;
+  flex-shrink: 0;
+  transition: translate var(--motion-fast, 160ms) ease;
+}
+
+/* Focus visible commun à tous les éléments interactifs de la page. */
+.home :is(a, button, summary):focus-visible {
+  outline: 2px solid var(--hm-brand);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+/* ---------- Boutons ---------- */
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-block-start: 2rem;
+}
+
+.buttonPrimary,
+.buttonSecondary,
+.buttonOnInk,
+.buttonGhostOnInk {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-block-size: 3rem;
+  padding: 0.75rem 1.35rem;
+  border-radius: 12px;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  transition: background-color var(--motion-fast, 160ms) ease, border-color var(--motion-fast, 160ms) ease,
+    color var(--motion-fast, 160ms) ease;
+}
+
+.buttonPrimary {
+  background: var(--hm-brand);
+  color: var(--hm-on-brand);
+}
+
+.buttonPrimary:hover {
+  background: var(--hm-brand-hover);
+}
+
+.buttonSecondary {
+  border: 1.5px solid var(--hm-line-strong);
+  color: var(--hm-ink);
+}
+
+.buttonSecondary:hover {
+  border-color: var(--hm-ink);
+}
+
+.buttonPrimary:hover .arrow,
+.buttonOnInk:hover .arrow,
+.textLink:hover .arrow,
+.menuRow:hover .arrow {
+  translate: 3px 0;
+}
+
+:global([dir='rtl']) :is(.buttonPrimary, .buttonOnInk, .textLink, .menuRow):hover .arrow {
+  translate: -3px 0;
+}
+
+.textLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block-start: 2rem;
+  padding-block: 0.5rem;
+  font-weight: 600;
+  color: var(--hm-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--hm-line-strong);
+  text-underline-offset: 6px;
+  text-decoration-thickness: 2px;
+}
+
+.textLink:hover {
+  text-decoration-color: var(--hm-warm);
+}
+
+/* ---------- Hero ---------- */
+
+.hero {
+  padding-block: clamp(3rem, 7vw, 6rem) clamp(4rem, 8vw, 6.5rem);
+}
+
+.heroGrid {
+  display: grid;
+  gap: clamp(3rem, 6vw, 5rem);
+  align-items: center;
+}
+
+@media (min-width: 1024px) {
+  .heroGrid {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  }
+}
+
+.heroCopy {
+  min-inline-size: 0;
+}
+
+.heroTitle {
+  margin: 0;
+  max-inline-size: 15ch;
+  font-family: var(--hm-display);
+  font-size: clamp(2.6rem, 6vw, 4.6rem);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: var(--hm-track-tight);
+  color: var(--hm-ink);
+  text-wrap: balance;
+}
+
+:global(html:lang(ar)) .heroTitle {
+  max-inline-size: 22ch;
+  font-size: clamp(2.4rem, 5vw, 4rem);
+  line-height: 1.3;
+}
+
+/* « Vingt minutes » : soulignement corail, comme un trait de feutre. */
+.heroTitleLead {
+  background-image: linear-gradient(var(--hm-warm), var(--hm-warm));
+  background-repeat: no-repeat;
+  background-size: 100% 0.14em;
+  background-position: 0 92%;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.heroLead {
+  margin: 1.75rem 0 0;
+  max-inline-size: 36rem;
+  font-size: clamp(1.05rem, 1.4vw, 1.2rem);
+  line-height: 1.65;
+  color: var(--hm-ink-soft);
+}
+
+.microcopy {
+  margin: 1rem 0 0;
+  font-size: 0.875rem;
+  color: var(--hm-ink-muted);
+}
+
+/* ---------- Illustration : la table ---------- */
+
+.tableStage {
+  inline-size: min(100%, 32rem);
+  margin-inline: auto;
+}
+
+.table {
+  position: relative;
+  aspect-ratio: 1;
+  /* Place pour la bulle de la place du haut à droite. */
+  margin: 2.5rem 0 0;
+  /* Les places dépassent du cercle : on garde de la marge pour leurs étiquettes. */
+  padding: 0;
+}
+
+.tableTop {
+  position: absolute;
+  inset: 22%;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--hm-surface);
+  border: 1px solid var(--hm-line);
+  box-shadow: 0 1px 0 var(--hm-line), 0 24px 48px -28px rgba(23, 24, 28, 0.35);
+}
+
+.tableRing {
+  position: absolute;
+  inset: 6%;
+  inline-size: 88%;
+  block-size: 88%;
+  rotate: -90deg;
+}
+
+.tableRingTrack,
+.tableRingValue {
+  fill: none;
+  stroke-width: 2.5;
+}
+
+.tableRingTrack {
+  stroke: var(--hm-line);
+}
+
+.tableRingValue {
+  stroke: var(--hm-warm);
+  stroke-linecap: round;
+}
+
+.tableCenter {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  text-align: center;
+}
+
+.tableLive {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--hm-live);
+}
+
+.liveDot {
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+  animation: hmPulse 1.8s ease-in-out infinite;
+}
+
+.tableChallenge {
+  margin-block-start: 0.35rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--hm-ink-soft);
+}
+
+.tableTimer {
+  font-family: var(--font-home-display), var(--font-display);
+  font-size: clamp(2.25rem, 7vw, 3.25rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--hm-ink);
+  /* Un minuteur se lit toujours de gauche à droite. */
+  direction: ltr;
+}
+
+.tableTimerLabel {
+  font-size: 0.75rem;
+  color: var(--hm-ink-muted);
+}
+
+.seat {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  translate: -50% -50%;
+}
+
+.seatAvatar {
+  display: grid;
+  place-items: center;
+  inline-size: clamp(2.75rem, 9vw, 3.5rem);
+  block-size: clamp(2.75rem, 9vw, 3.5rem);
+  border-radius: 50%;
+  background: var(--hm-seat);
+  color: var(--hm-seat-ink);
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  box-shadow: 0 0 0 4px var(--hm-paper);
+  direction: ltr;
+}
+
+.seatPlace {
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: var(--hm-surface);
+  border: 1px solid var(--hm-line);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--hm-ink-soft);
+  white-space: nowrap;
+}
+
+/* Le joueur qui parle : un anneau qui respire. */
+.seat:has(.seatBubble) .seatAvatar {
+  box-shadow: 0 0 0 4px var(--hm-paper), 0 0 0 6px var(--hm-seat);
+  animation: hmSpeak 2.4s ease-in-out infinite;
+}
+
+/* L'illustration garde ses positions physiques dans les deux sens de lecture :
+   la bulle part vers la gauche, au-dessus de la place en haut à droite, là où la table laisse du vide. */
+.seatBubble {
+  position: absolute;
+  bottom: calc(100% + 0.4rem);
+  right: 0;
+  padding: 0.45rem 0.75rem;
+  border-radius: 14px;
+  border-bottom-right-radius: 4px;
+  background: var(--hm-ink);
+  color: var(--hm-paper);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.home [data-seat='1'] { --hm-seat: var(--hm-seat-1); --hm-seat-ink: var(--hm-seat-ink-1); }
+.home [data-seat='2'] { --hm-seat: var(--hm-seat-2); --hm-seat-ink: var(--hm-seat-ink-2); }
+.home [data-seat='3'] { --hm-seat: var(--hm-seat-3); --hm-seat-ink: var(--hm-seat-ink-3); }
+.home [data-seat='4'] { --hm-seat: var(--hm-seat-4); --hm-seat-ink: var(--hm-seat-ink-4); }
+.home [data-seat='5'] { --hm-seat: var(--hm-seat-5); --hm-seat-ink: var(--hm-seat-ink-5); }
+
+.tableFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+  margin-block-start: 0.5rem;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid var(--hm-line);
+}
+
+.tableProgress {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 0.8125rem;
+  color: var(--hm-ink-soft);
+}
+
+.tableProgressBar {
+  position: relative;
+  inline-size: 5.5rem;
+  block-size: 6px;
+  border-radius: 999px;
+  background: var(--hm-line);
+  overflow: hidden;
+}
+
+.tableProgressBar > span {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  border-radius: inherit;
+  background: var(--hm-seat-3);
+}
+
+.tableProgressValue {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--hm-ink);
+}
+
+.previewButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 2.75rem;
+  padding: 0.5rem 0.25rem;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--hm-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--hm-line-strong);
+  text-underline-offset: 5px;
+  cursor: pointer;
+}
+
+.previewButton:hover {
+  text-decoration-color: var(--hm-ink);
+}
+
+/* ---------- Sections ---------- */
+
+.section {
+  padding-block: var(--hm-section-pad);
+}
+
+.sectionTinted {
+  background: var(--hm-paper-2);
+}
+
+.sectionHead {
+  margin-block-end: clamp(2.5rem, 5vw, 4rem);
+}
+
+.sectionHeadSplit {
+  display: grid;
+  gap: 1.25rem 3rem;
+  align-items: end;
+}
+
+@media (min-width: 900px) {
+  .sectionHeadSplit {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+}
+
+/* Déroulé : une ligne de temps horizontale sur grand écran, verticale sur mobile. */
+.timeline {
+  display: grid;
+  gap: 2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timelineStep {
+  position: relative;
+  padding-inline-start: 1.75rem;
+  border-inline-start: 2px solid var(--hm-line-strong);
+}
+
+.timelineStep::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0.55rem;
+  inset-inline-start: -7px;
+  inline-size: 12px;
+  block-size: 12px;
+  border-radius: 50%;
+  background: var(--hm-paper-2);
+  border: 2px solid var(--hm-warm);
+}
+
+@media (min-width: 900px) {
+  .timeline {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0 2rem;
+  }
+
+  .timelineStep {
+    padding-inline-start: 0;
+    padding-block-start: 1.75rem;
+    border-inline-start: 0;
+    border-block-start: 2px solid var(--hm-line-strong);
+  }
+
+  .timelineStep::before {
+    inset-block-start: -7px;
+    inset-inline-start: 0;
+  }
+}
+
+.timelineTime {
+  display: block;
+  font-family: var(--hm-display);
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: var(--hm-track-tight);
+  font-variant-numeric: tabular-nums;
+  color: var(--hm-warm-ink);
+}
+
+.timelineTitle {
+  margin: 1rem 0 0.5rem;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--hm-ink);
+}
+
+.timelineText {
+  margin: 0;
+  font-size: 0.975rem;
+  line-height: 1.6;
+  color: var(--hm-ink-soft);
+}
+
+/* Défis : une carte de menu plutôt qu'une grille de cartes. */
+.menu {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: 1px solid var(--hm-line-strong);
+}
+
+.menu > li {
+  border-block-end: 1px solid var(--hm-line);
+}
+
+.menuRow {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+  grid-template-areas:
+    'index name arrow'
+    'index text arrow'
+    'index meta arrow';
+  align-items: center;
+  gap: 0.25rem 1rem;
+  padding: 1.5rem 0.5rem;
+  color: inherit;
+  text-decoration: none;
+  transition: background-color var(--motion-fast, 160ms) ease;
+}
+
+.menuRow:hover {
+  background: var(--hm-paper-2);
+}
+
+.menuIndex {
+  grid-area: index;
+  align-self: start;
+  padding-block-start: 0.35rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--hm-ink-muted);
+}
+
+.menuName {
+  grid-area: name;
+  font-family: var(--hm-display);
+  font-size: clamp(1.5rem, 2.6vw, 2rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: var(--hm-track-tight);
+  color: var(--hm-ink);
+}
+
+.menuText {
+  grid-area: text;
+  font-size: 0.975rem;
+  line-height: 1.55;
+  color: var(--hm-ink-soft);
+}
+
+.menuMeta {
+  grid-area: meta;
+  margin-block-start: 0.35rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--hm-ink-muted);
+}
+
+.menuRow .arrow {
+  grid-area: arrow;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  color: var(--hm-ink-muted);
+}
+
+.menuRow:hover .arrow {
+  color: var(--hm-ink);
+}
+
+@media (min-width: 900px) {
+  .menuRow {
+    grid-template-columns: 3rem minmax(12rem, 0.9fr) minmax(0, 1.3fr) minmax(9rem, auto) 1.5rem;
+    grid-template-areas: 'index name text meta arrow';
+    gap: 2rem;
+    padding: 1.75rem 0.75rem;
+  }
+
+  .menuIndex {
+    align-self: center;
+    padding-block-start: 0;
+  }
+
+  .menuMeta {
+    margin-block-start: 0;
+    text-align: end;
+  }
+}
+
+/* Profils : trois colonnes ouvertes, chacune marquée par la teinte d'une place. */
+.roles {
+  display: grid;
+  gap: 2.5rem;
+}
+
+@media (min-width: 900px) {
+  .roles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3rem;
+  }
+}
+
+.role {
+  padding-block-start: 1.5rem;
+  border-block-start: 3px solid var(--hm-seat);
+}
+
+.roleTag {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--hm-ink-muted);
+}
+
+.roleTitle {
+  margin: 0.75rem 0;
+  font-family: var(--hm-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: var(--hm-track-tight);
+  color: var(--hm-ink);
+}
+
+.roleText {
+  margin: 0;
+  line-height: 1.65;
+  color: var(--hm-ink-soft);
+}
+
+/* Sections à deux colonnes : titre d'un côté, contenu de l'autre. */
+.split {
+  display: grid;
+  gap: 3rem;
+}
+
+@media (min-width: 1024px) {
+  .split {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    gap: 5rem;
+    align-items: start;
+  }
+
+  .splitAside {
+    position: sticky;
+    inset-block-start: 6rem;
+  }
+}
+
+.splitAside .sectionLead {
+  margin-block-start: 1.25rem;
+}
+
+.outcomes {
+  margin: 0;
+  counter-reset: outcome;
+}
+
+.outcome {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  gap: 0.35rem 0;
+  padding-block: 1.35rem;
+  border-block-end: 1px solid var(--hm-line);
+  counter-increment: outcome;
+}
+
+.outcome:first-child {
+  border-block-start: 1px solid var(--hm-line-strong);
+}
+
+.outcome::before {
+  content: counter(outcome, decimal-leading-zero);
+  grid-row: span 2;
+  padding-block-start: 0.15rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--hm-ink-muted);
+}
+
+.outcome dt {
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--hm-ink);
+}
+
+.outcome dd {
+  margin: 0;
+  line-height: 1.6;
+  color: var(--hm-ink-soft);
+}
+
+/* FAQ */
+.faqList {
+  border-block-start: 1px solid var(--hm-line-strong);
+}
+
+.faqItem {
+  border-block-end: 1px solid var(--hm-line-strong);
+}
+
+.faqItem summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  min-block-size: 3.5rem;
+  padding-block: 1.25rem;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--hm-ink);
+  cursor: pointer;
+  list-style: none;
+}
+
+.faqItem summary::-webkit-details-marker {
+  display: none;
+}
+
+.faqIcon {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  flex-shrink: 0;
+  color: var(--hm-ink-muted);
+  transition: rotate var(--motion-fast, 160ms) ease;
+}
+
+.faqItem[open] .faqIcon {
+  rotate: 45deg;
+  color: var(--hm-warm-ink);
+}
+
+.faqItem summary:hover .faqIcon {
+  color: var(--hm-ink);
+}
+
+.faqItem p {
+  margin: 0;
+  padding-block-end: 1.5rem;
+  max-inline-size: 42rem;
+  line-height: 1.7;
+  color: var(--hm-ink-soft);
+}
+
+/* ---------- Dernier appel à l'action ---------- */
+
+.final {
+  padding-block: var(--hm-section-pad);
+  background: var(--hm-final-bg);
+  color: var(--hm-final-ink);
+}
+
+.finalInner {
+  display: grid;
+  gap: 3rem;
+  align-items: center;
+}
+
+@media (min-width: 900px) {
+  .finalInner {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+.finalTitle {
+  margin: 0;
+  max-inline-size: 18ch;
+  font-family: var(--hm-display);
+  font-size: clamp(2.25rem, 5vw, 3.75rem);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: var(--hm-track-tight);
+  color: var(--hm-final-ink);
+  text-wrap: balance;
+}
+
+:global(html:lang(ar)) .finalTitle {
+  line-height: 1.35;
+}
+
+.finalLead {
+  margin: 1.25rem 0 0;
+  font-size: 1.125rem;
+  color: var(--hm-final-soft);
+}
+
+.buttonOnInk {
+  background: var(--hm-final-ink);
+  color: var(--hm-final-bg);
+}
+
+.buttonOnInk:hover {
+  background: var(--hm-warm);
+  color: #17181c;
+}
+
+.buttonGhostOnInk {
+  border: 1.5px solid color-mix(in srgb, var(--hm-final-ink) 35%, transparent);
+  color: var(--hm-final-ink);
+}
+
+.buttonGhostOnInk:hover {
+  border-color: var(--hm-final-ink);
+}
+
+.final :is(a):focus-visible {
+  outline-color: var(--hm-warm);
+}
+
+.finalMark {
+  display: none;
+  inline-size: clamp(9rem, 16vw, 13rem);
+  block-size: auto;
+}
+
+@media (min-width: 900px) {
+  .finalMark {
+    display: block;
+  }
+}
+
+.finalMarkTable {
+  fill: none;
+  stroke: color-mix(in srgb, var(--hm-final-ink) 30%, transparent);
+  stroke-width: 1.5;
+}
+
+.finalMarkSeat {
+  fill: var(--hm-seat);
+}
+
+/* ---------- Mouvement ---------- */
+
+@keyframes hmPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+@keyframes hmSpeak {
+  0%, 100% { box-shadow: 0 0 0 4px var(--hm-paper), 0 0 0 6px var(--hm-seat); }
+  50% { box-shadow: 0 0 0 4px var(--hm-paper), 0 0 0 10px color-mix(in srgb, var(--hm-seat) 25%, transparent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liveDot,
+  .seat:has(.seatBubble) .seatAvatar {
+    animation: none;
+  }
+
+  .arrow,
+  .faqIcon {
+    transition: none;
+  }
+}
+
+/* ---------- Petits écrans ---------- */
+
+@media (max-width: 480px) {
+  .seatPlace {
+    font-size: 0.6875rem;
+    padding-inline: 0.45rem;
+  }
+
+  .seatBubble {
+    font-size: 0.75rem;
+  }
+
+  .actions > a {
+    flex: 1 1 100%;
+  }
+}
