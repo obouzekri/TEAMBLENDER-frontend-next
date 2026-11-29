@@ -1,39 +1,40 @@
 /*
- * Page d'accueil, direction « cinq autour d'une table ».
- * Papier chaud, encre, une seule couleur d'action (le bleu de la marque) et une touche corail
- * réservée au temps (minuteur, minutes du déroulé). Les cinq « places » ont chacune une teinte,
- * reprise dans l'illustration, les profils et le dernier appel à l'action.
+ * Page d'accueil, direction « cinq autour d'une table », dans la palette du reste du site :
+ * les couleurs lisent les variables globales (01-tokens-and-themes.css), clair comme sombre.
+ * Le bleu de la marque est réservé aux actions, le violet du logo au temps (minuteur,
+ * minutes du déroulé). Les cinq « places » ont chacune une teinte, reprise dans
+ * l'illustration, les profils et le dernier appel à l'action.
  * Propriétés logiques partout (inline/block) : la mise en page s'inverse seule en arabe.
  */
 
 .home {
-  --hm-paper: #f7f4ee;
-  --hm-paper-2: #efe9de;
-  --hm-surface: #fffdf9;
-  --hm-ink: #17181c;
-  --hm-ink-soft: #4b4f58;
-  --hm-ink-muted: #5f636b;
-  --hm-line: #ddd5c6;
-  --hm-line-strong: #c9bfac;
-  --hm-brand: #2f62ff;
-  --hm-brand-hover: #1f46d2;
+  --hm-paper: var(--bg, #f6f8fc);
+  --hm-paper-2: var(--bg-soft, #eaf3ff);
+  --hm-surface: var(--card, #ffffff);
+  --hm-ink: var(--ink, #0f172a);
+  --hm-ink-soft: var(--ink-soft, #3f4f6a);
+  --hm-ink-muted: #55657f;
+  --hm-line: var(--line, #d7e3fb);
+  --hm-line-strong: #b9c9ea;
+  --hm-brand: var(--accent, #2f62ff);
+  --hm-brand-hover: var(--accent-strong, #1f46d2);
   --hm-on-brand: #ffffff;
-  --hm-warm: #ff6a3d;
-  --hm-warm-ink: #b93a12;
-  --hm-live: #12805f;
-  --hm-final-bg: #17181c;
-  --hm-final-ink: #f7f4ee;
-  --hm-final-soft: #c4c0b7;
-  --hm-seat-1: #ff6a3d;
-  --hm-seat-2: #2f62ff;
-  --hm-seat-3: #1f9d7a;
-  --hm-seat-4: #e3a008;
+  --hm-time: var(--accent-violet, #7c3aed);
+  --hm-time-ink: var(--accent-violet-strong, #6d28d9);
+  --hm-live: #15803d;
+  --hm-final-bg: var(--ambient-navy-deep, #081223);
+  --hm-final-ink: #e8efff;
+  --hm-final-soft: #b8c5e0;
+  --hm-seat-1: #2f62ff;
+  --hm-seat-2: #35a0ff;
+  --hm-seat-3: #0f766e;
+  --hm-seat-4: #f59e0b;
   --hm-seat-5: #7c3aed;
   /* Texte des pastilles : encre sur les teintes claires, blanc sur les foncées (contraste ≥ 4.5). */
-  --hm-seat-ink-1: #17181c;
-  --hm-seat-ink-2: #ffffff;
-  --hm-seat-ink-3: #17181c;
-  --hm-seat-ink-4: #17181c;
+  --hm-seat-ink-1: #ffffff;
+  --hm-seat-ink-2: #0f172a;
+  --hm-seat-ink-3: #ffffff;
+  --hm-seat-ink-4: #0f172a;
   --hm-seat-ink-5: #ffffff;
   --hm-display: var(--font-home-display), var(--font-display);
   --hm-track-tight: -0.025em;
@@ -49,30 +50,27 @@
   overflow-x: clip;
 }
 
+/* Sombre : les fonds, l'encre et les filets suivent déjà les variables globales. */
 :global(:root[data-theme='dark']) .home {
-  --hm-paper: #121317;
-  --hm-paper-2: #1a1b21;
-  --hm-surface: #202128;
-  --hm-ink: #f2efe8;
-  --hm-ink-soft: #b9b6ae;
-  --hm-ink-muted: #9d9a93;
-  --hm-line: #2e2f37;
-  --hm-line-strong: #43444d;
-  --hm-brand: #6f8dff;
-  --hm-brand-hover: #91a8ff;
-  --hm-on-brand: #0d1020;
-  --hm-warm: #ff7d55;
-  --hm-warm-ink: #ff9b7a;
-  --hm-live: #45d19f;
-  --hm-final-bg: #f2efe8;
-  --hm-final-ink: #17181c;
-  --hm-final-soft: #4b4f58;
-  --hm-seat-2: #6f8dff;
-  --hm-seat-3: #3cc39b;
-  --hm-seat-4: #f2b705;
+  --hm-ink-muted: #9fb0d0;
+  --hm-line-strong: #3b4a6e;
+  --hm-brand: #7aa2ff;
+  --hm-brand-hover: #a3bfff;
+  --hm-on-brand: #081425;
+  --hm-time: #a78bfa;
+  --hm-time-ink: #c4b5fd;
+  --hm-live: #4ade80;
+  --hm-final-bg: var(--surface-muted-strong, #1a2a49);
+  --hm-seat-1: #7aa2ff;
+  --hm-seat-2: #5cb8ff;
+  --hm-seat-3: #2dd4bf;
+  --hm-seat-4: #fbbf24;
   --hm-seat-5: #a78bfa;
-  --hm-seat-ink-2: #17181c;
-  --hm-seat-ink-5: #17181c;
+  --hm-seat-ink-1: #081223;
+  --hm-seat-ink-2: #081223;
+  --hm-seat-ink-3: #081223;
+  --hm-seat-ink-4: #081223;
+  --hm-seat-ink-5: #081223;
 }
 
 /* Arabe : police arabe pour les titres, pas d'espacement négatif (il casse les ligatures). */
@@ -95,7 +93,7 @@
   margin: 0 0 1rem;
   font-size: 0.875rem;
   font-weight: 600;
-  color: var(--hm-warm-ink);
+  color: var(--hm-time-ink);
 }
 
 .kicker::before {
@@ -236,7 +234,7 @@
 }
 
 .textLink:hover {
-  text-decoration-color: var(--hm-warm);
+  text-decoration-color: var(--hm-time);
 }
 
 /* ---------- Hero ---------- */
@@ -279,9 +277,9 @@
   line-height: 1.3;
 }
 
-/* « Vingt minutes » : soulignement corail, comme un trait de feutre. */
+/* « Vingt minutes » : soulignement violet, comme un trait de feutre. */
 .heroTitleLead {
-  background-image: linear-gradient(var(--hm-warm), var(--hm-warm));
+  background-image: linear-gradient(var(--hm-time), var(--hm-time));
   background-repeat: no-repeat;
   background-size: 100% 0.14em;
   background-position: 0 92%;
@@ -327,7 +325,7 @@
   border-radius: 50%;
   background: var(--hm-surface);
   border: 1px solid var(--hm-line);
-  box-shadow: 0 1px 0 var(--hm-line), 0 24px 48px -28px rgba(23, 24, 28, 0.35);
+  box-shadow: 0 1px 0 var(--hm-line), 0 24px 48px -28px rgba(15, 23, 42, 0.22);
 }
 
 .tableRing {
@@ -349,7 +347,7 @@
 }
 
 .tableRingValue {
-  stroke: var(--hm-warm);
+  stroke: var(--hm-time);
   stroke-linecap: round;
 }
 
@@ -578,7 +576,7 @@
   block-size: 12px;
   border-radius: 50%;
   background: var(--hm-paper-2);
-  border: 2px solid var(--hm-warm);
+  border: 2px solid var(--hm-time);
 }
 
 @media (min-width: 900px) {
@@ -608,7 +606,7 @@
   line-height: 1;
   letter-spacing: var(--hm-track-tight);
   font-variant-numeric: tabular-nums;
-  color: var(--hm-warm-ink);
+  color: var(--hm-time-ink);
 }
 
 .timelineTitle {
@@ -864,7 +862,7 @@
 
 .faqItem[open] .faqIcon {
   rotate: 45deg;
-  color: var(--hm-warm-ink);
+  color: var(--hm-time-ink);
 }
 
 .faqItem summary:hover .faqIcon {
@@ -927,8 +925,8 @@
 }
 
 .buttonOnInk:hover {
-  background: var(--hm-warm);
-  color: #17181c;
+  background: var(--hm-brand);
+  color: var(--hm-on-brand);
 }
 
 .buttonGhostOnInk {
@@ -941,7 +939,7 @@
 }
 
 .final :is(a):focus-visible {
-  outline-color: var(--hm-warm);
+  outline-color: var(--hm-final-ink);
 }
 
 .finalMark {
