@@ -88,10 +88,17 @@ Frontend cible du produit TeamBlender (migration depuis le legacy).
 - Les libelles obligatoires, l'autocompletion, le lien email et la politique de confidentialite restent accessibles au clavier. L'envoi conserve la protection CSRF, le champ anti-spam, les etats d'attente, les erreurs avec conservation du brouillon et la confirmation.
 - Validation : `node scripts/test-contact-ux.mjs` (frontend sur 3100, Chrome disponible, API simulees sans envoi d'email) : FR/EN, clair/sombre/automatique, 320 a 1440 px, hauteur compacte (page < 1260 px et formulaire < 980 px a 1440 px depuis l'ajout des champs d'activation), clavier, validation, champs facultatifs, requete et CSRF, attente, erreurs 429/500/reseau, nouvelle tentative et succes.
 
+### Page d'accueil (refonte 2026-11-29)
+
+- Direction « cinq autour d'une table » : palette du reste du site (variables globales de `01-tokens-and-themes.css` : fond `--bg`, sections alternees `--bg-soft`, encre `--ink`), bleu de la marque reserve aux actions, violet du logo reserve au temps (minuteur, minutes du deroule), bleu nuit pour le dernier appel a l'action. Titres en Familjen Grotesk (`--font-home-display`, chargee par `app/layout.js` sans preload), en IBM Plex Sans Arabic pour l'arabe, sans espacement negatif. Styles dans `components/Home/HomeLanding.module.css`, theme sombre par `:root[data-theme='dark']`, mise en page en proprietes logiques (s'inverse seule en arabe).
+- Ordre des sections (`app/page.js`, composants `components/Home/`) : hero avec illustration de cinq joueurs autour du minuteur (initiales fictives, bouton « Voir l'ecran de l'animateur » qui ouvre la vraie capture de `/demo`) ; deroule d'un defi de 20 minutes (0, 2, 5, 25 min) ; cinq defis du catalogue en liste (nom, sous-titre, joueurs recommandes, lien vers la fiche) ; « Pour qui » ; ce que l'on observe apres la session avec la mention RGPD ; FAQ (`HOME_FAQ_BY_LOCALE`, la meme que les donnees structurees) ; dernier appel a l'action.
+- Aucun temoignage, logo client ni chiffre d'usage n'est affiche. Les textes viennent du dictionnaire (`landing.*`) et de `lib/landing/landingContent.js` (profils, resultats, libelles des boutons) ; le contenu d'accueil du CMS n'est plus lu par la page.
+- Validation manuelle : FR/EN/AR, clair/sombre, 390, 768 et 1440 px, sans defilement horizontal.
+
 ### Pied de page et section « Pour qui »
 
 - Le pied de page affiche `contact@teamblender.io` (lien `mailto:`) dans la colonne Contact, sous « Parler a un expert ». Le lien LinkedIn pointe vers la page publique de l'entreprise.
-- La section « Pour qui » de l'accueil presente trois profils : RH, managers, et coachs, formateurs et Scrum Masters qui animent des formations, ateliers ou retrospectives en entreprise. Trois colonnes sur desktop, une colonne a partir de 1024 px. Les textes des cartes restent sombres sur fond blanc en theme sombre.
+- La section « Pour qui » de l'accueil presente trois profils : RH, managers, et coachs, formateurs et Scrum Masters qui animent des formations, ateliers ou retrospectives en entreprise. Trois colonnes ouvertes (sans carte) sur desktop a partir de 900 px, une colonne en dessous, chacune marquee par un filet de couleur.
 
 ### Page Tarifs
 
