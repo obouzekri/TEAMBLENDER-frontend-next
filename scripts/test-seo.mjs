@@ -4,7 +4,7 @@ import { getPricingStructuredData, getPublicStructuredData } from '../lib/struct
 import { getPricingPlansFallback } from '../lib/pricingFallbackPlans.js';
 import { CHALLENGE_CATALOG, getCatalogChallenge, getCatalogChallenges } from '../lib/challengeCatalog.js';
 import { HOME_FAQ_BY_LOCALE, TEAM_BUILDING_CONTENT } from '../lib/teamBuildingContent.js';
-import { getTeamBuildingGuide } from '../lib/teamBuildingGuides.js';
+import { getTeamBuildingGuide, getTeamBuildingGuidesForLocale } from '../lib/teamBuildingGuides.js';
 import { SUPPORTED_LOCALES, getLocalizedPathRedirect, stripLocaleFromPath, withLocalePath } from '../lib/i18n/routing.js';
 
 const previousEnvironment = process.env.VERCEL_ENV;
@@ -21,6 +21,12 @@ try {
     'PerplexityBot',
     'Google-Extended',
     'CCBot',
+    'Perplexity-User',
+    'Applebot-Extended',
+    'DuckAssistBot',
+    'Amazonbot',
+    'meta-externalagent',
+    'MistralAI-User',
   ]);
   for (const rule of productionRobotsRules) {
     assert.equal(rule.allow, '/');
@@ -193,6 +199,12 @@ try {
     'PerplexityBot',
     'Google-Extended',
     'CCBot',
+    'Perplexity-User',
+    'Applebot-Extended',
+    'DuckAssistBot',
+    'Amazonbot',
+    'meta-externalagent',
+    'MistralAI-User',
   ]);
   for (const rule of previewRobotsRules) {
     assert.equal(rule.allow, undefined);
@@ -251,7 +263,7 @@ if (process.argv.includes('--http')) {
             await details.locator('summary').click();
             assert.equal(await details.locator('p').innerText(), question.acceptedAnswer.text);
           }
-          assert.equal(await page.locator('#related-guides + ul a').count(), 3);
+          assert.equal(await page.locator('#related-guides + ul a').count(), getTeamBuildingGuidesForLocale(locale).length);
         } else {
           assert.equal(article, undefined);
         }
@@ -284,6 +296,11 @@ if (process.argv.includes('--http')) {
       }
     }
     assert.match(text, /## Key facts/);
+    assert.match(text, /llms-full\.txt/);
+    const full = await context.request.get(`${baseUrl}/llms-full.txt`);
+    assert.equal(full.status(), 200);
+    const fullText = await full.text();
+    for (const challenge of getCatalogChallenges('en')) assert.ok(fullText.includes(challenge.name), `Missing llms-full challenge: ${challenge.name}`);
     assert.match(text, /€39\/month/);
     for (const locale of SUPPORTED_LOCALES) {
       const image = await context.request.get(`${baseUrl}/social-preview/${locale}.png`);
