@@ -12,6 +12,8 @@ import { formatDate } from '@/lib/i18n/format';
 import { fetchSessionResults } from '@/lib/session-results';
 import { trackProductSessionEvent } from '@/lib/analytics';
 import { translate } from '@/lib/i18n';
+import TeamIndicators from '@/components/Challenges/TeamIndicators';
+import { deriveSessionIndicators } from '@/lib/challenges/teamIndicators';
 
 function formatDuration(ms) {
   if (!ms || ms <= 0) return '—';
@@ -139,6 +141,10 @@ export default function SessionResultsClient() {
     return Array.from(map.values());
   }, [results]);
 
+  const sessionIndicators = useMemo(
+    () => deriveSessionIndicators({ kpis: kpis || {}, results, participationRate: participationRate?.rate }),
+    [kpis, results, participationRate],
+  );
   const challengeInsights = kpis?.challenge_insights || [];
   const participantContributions = kpis?.participant_contributions || [];
 
@@ -236,6 +242,11 @@ export default function SessionResultsClient() {
           </div>
         </section>
 
+        <section className="feature-card session-results-summary-card">
+          <h2>{t('teamIndicators.sessionTitle')}</h2>
+          <TeamIndicators indicators={sessionIndicators} title={t('teamIndicators.title')} note={t('teamIndicators.sessionNote')} />
+        </section>
+
         {challengeInsights.length > 0 && (
           <section className="feature-card session-results-summary-card">
             <h2>{t('sessionResults.challengeInsights')}</h2>
@@ -247,6 +258,9 @@ export default function SessionResultsClient() {
                     <span>{insight.completed}/{insight.attempts} {t('sessionResults.completed3')}</span>
                     <span>{insight.completion_rate}% {t('sessionResults.completion')}</span>
                     <span>{insight.answer_submissions} {t('sessionResults.responses')}</span>
+                  </div>
+                  <div className="session-results-insight-bar" role="img" aria-label={t('teamIndicators.completionLabel', { rate: insight.completion_rate, done: insight.completed, attempts: insight.attempts })}>
+                    <span style={{ width: `${Math.max(0, Math.min(100, Number(insight.completion_rate) || 0))}%` }} />
                   </div>
                 </div>
               ))}

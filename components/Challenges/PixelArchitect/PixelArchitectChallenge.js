@@ -16,6 +16,8 @@ import ChallengeRulesPanel from '../ChallengeRulesPanel';
 import ChallengeHeader from '../ChallengeHeader';
 import ChallengePresentation from '../ChallengePresentation';
 import ChallengeDebriefHeading from '../ChallengeDebriefHeading';
+import TeamIndicators from '../TeamIndicators';
+import { deriveSummaryIndicators } from '@/lib/challenges/teamIndicators';
 import useI18n from '@/lib/i18n/useI18n';
 import styles from './PixelArchitect.module.css';
 
@@ -1346,6 +1348,7 @@ export default function PixelArchitectChallenge({ runtimePayload, socket, contex
                     {summaryPixelMetrics ? <p><span>{t('challengePixel.extra')}</span><strong>{Number(summaryPixelMetrics.extra_count || 0)}</strong></p> : null}
                     {summaryPixelMetrics ? <p><span>{t('challengePixel.usedColors')}</span><strong>{Number(summaryPixelMetrics.used_colors || 0)}</strong></p> : null}
                   </div>
+                  <TeamIndicators indicators={deriveSummaryIndicators(state, summary)} />
                 </section>
               ) : null}
 
