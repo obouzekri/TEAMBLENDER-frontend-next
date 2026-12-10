@@ -1,0 +1,125 @@
+.panel {
+  display: grid;
+  gap: 10px;
+  margin-block-start: 18px;
+  padding: 16px;
+  border: 1px solid var(--line-soft);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+
+.title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--text-strong, var(--ink));
+}
+
+.note {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted, inherit);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
+  gap: 16px 28px;
+  align-items: center;
+}
+
+.layout:not(:has(.radar)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.radar {
+  width: 100%;
+  max-width: 300px;
+  height: auto;
+  margin-inline: auto;
+  overflow: visible;
+}
+
+.ring,
+.spoke {
+  fill: none;
+  stroke: var(--line-soft);
+  stroke-width: 1;
+}
+
+.area {
+  fill: color-mix(in srgb, var(--accent) 22%, transparent);
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.dot {
+  fill: var(--accent);
+}
+
+.axisLabel {
+  font-size: 10.5px;
+  font-weight: 700;
+  fill: var(--text-strong, var(--ink));
+}
+
+.axisLabelMuted {
+  opacity: 0.6;
+}
+
+.list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  gap: 5px;
+}
+
+.itemHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: baseline;
+}
+
+.itemTitle {
+  font-weight: 700;
+  color: var(--text-strong, var(--ink));
+}
+
+.itemScore {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-strong, var(--ink));
+}
+
+.bar {
+  display: block;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--line-soft);
+  overflow: hidden;
+}
+
+.bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.what {
+  font-size: 0.82rem;
+  color: var(--muted, inherit);
+}
+
+@media (max-width: 640px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

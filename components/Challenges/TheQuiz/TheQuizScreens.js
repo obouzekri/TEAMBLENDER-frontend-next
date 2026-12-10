@@ -2,6 +2,7 @@
 
 import styles from './TheQuiz.module.css';
 import ChallengeDebriefHeading from '../ChallengeDebriefHeading';
+import ScoreBars from '../ScoreBars';
 import { getQuizOptions, getQuizRankingStatus, normalizeQuizAnswerIndex } from '@/lib/challenges/quiz-utils';
 import { translate } from '@/lib/i18n';
 
@@ -260,7 +261,7 @@ export function QuizFinalScreen({ locale, quiz }) {
 
       <div className={styles.finalSummaryGrid} data-debrief-metrics>
         <article className={styles.metricCard}><span>{translate(locale, 'challengeQuiz.participants')}</span><strong>{status === 'ready' ? totalPlayers : '-'}</strong></article>
-        <article className={styles.metricCard}><span>{translate(locale, 'challengeQuiz.winner')}</span><strong>{winner?.display_name || '-'}</strong></article>
+        <article className={styles.metricCard} data-debrief-primary><span>{translate(locale, 'challengeQuiz.winner')}</span><strong data-metric-text>{winner?.display_name || '-'}</strong></article>
         <article className={styles.metricCard}><span>{translate(locale, 'challengeQuiz.winningScore')}</span><strong>{winner ? `${winner.score} pts` : '-'}</strong></article>
       </div>
 
@@ -274,6 +275,10 @@ export function QuizFinalScreen({ locale, quiz }) {
           }) : <QuizRankingNotice locale={locale} status={status} />}
         </div>
       </div>
+
+      {status === 'ready' ? (
+        <ScoreBars rows={standings.map((entry) => ({ id: entry.participant_id, name: entry.display_name, score: entry.score }))} />
+      ) : null}
 
       <div className={styles.finalDebriefBlock}>
         <h3>{translate(locale, 'challengeQuiz.finalDebrief')}</h3>

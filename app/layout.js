@@ -1,15 +1,17 @@
 import './globals.css';
-import { IBM_Plex_Sans_Arabic } from 'next/font/google';
+import { Familjen_Grotesk, IBM_Plex_Sans_Arabic } from 'next/font/google';
 import TrackingConsentGate from '@/components/TrackingConsentGate';
 import ExternalNotificationGuard from '@/components/ExternalNotificationGuard';
 import ThemeController from '@/components/ThemeController';
 import DisplayPreferencesController from '@/components/DisplayPreferencesController';
+import PlanLimitDialog from '@/components/PlanLimitDialog';
 import { I18nProvider } from '@/lib/i18n/I18nProvider';
 import { getPublicSiteOrigin } from '@/lib/siteMetadata';
 import { buildPageMetadata } from '@/lib/seo';
 import { getLocaleMeta } from '@/lib/i18n/routing';
 import { getSeoRequest } from '@/lib/seoRequest';
 import PublicStructuredData from '@/components/PublicStructuredData';
+import PlausibleAnalytics from '@/components/PlausibleAnalytics';
 import { translate } from '@/lib/i18n';
 
 const siteOrigin = getPublicSiteOrigin();
@@ -23,6 +25,16 @@ const arabicFont = IBM_Plex_Sans_Arabic({
   preload: false,
   variable: '--font-arabic',
 });
+
+// Police d'affichage de la page d'accueil (titres) : utilisée seulement par HomeLanding.module.css.
+const displayFont = Familjen_Grotesk({
+  subsets: ['latin', 'latin-ext'],
+  weight: ['500', '600', '700'],
+  display: 'swap',
+  preload: false,
+  variable: '--font-home-display',
+});
+
 export async function generateMetadata() {
   const { pathname, locale } = await getSeoRequest();
   return {
@@ -43,7 +55,7 @@ export default async function RootLayout({ children }) {
   const { pathname, locale } = await getSeoRequest();
 
   return (
-    <html lang={locale} dir={getLocaleMeta(locale).dir} className={arabicFont.variable} suppressHydrationWarning>
+    <html lang={locale} dir={getLocaleMeta(locale).dir} className={`${arabicFont.variable} ${displayFont.variable}`} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
@@ -67,6 +79,7 @@ export default async function RootLayout({ children }) {
       </head>
       <body suppressHydrationWarning>
         <PublicStructuredData pathname={pathname} locale={locale} />
+        <PlausibleAnalytics />
         <script
           dangerouslySetInnerHTML={{
             __html: `document.body.dataset.theme = document.documentElement.dataset.theme || 'light';`,
@@ -82,6 +95,7 @@ export default async function RootLayout({ children }) {
           <div id="main-content" className="skip-to-content-target" tabIndex={-1}>
             <TrackingConsentGate>{children}</TrackingConsentGate>
           </div>
+          <PlanLimitDialog />
         </I18nProvider>
       </body>
     </html>

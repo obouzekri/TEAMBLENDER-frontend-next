@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { KeyRound, Lightbulb, LockKeyhole, Pause, Play, SkipForward } from 'lucide-react';
 import { buildBackendAssetCandidates, getApiUrl } from '@/lib/config';
 import { getAuthHeaders } from '@/lib/auth';
+import { fetchWithCsrfRetry } from '@/lib/csrf';
 import useRealtimeChallenge from '@/lib/challenges/useRealtimeChallenge';
 import { refreshChallengeStateBeforeStart } from '@/lib/challenges/useRealtimeChallenge';
 import useChallengeChat from '@/lib/challenges/useChallengeChat';
@@ -18,6 +19,8 @@ import ChallengeRulesPanel from '../ChallengeRulesPanel';
 import ChallengeHeader from '../ChallengeHeader';
 import ChallengePresentation from '../ChallengePresentation';
 import ChallengeDebriefHeading from '../ChallengeDebriefHeading';
+import TeamIndicators from '../TeamIndicators';
+import { deriveTeamIndicators } from '@/lib/challenges/teamIndicators';
 import useI18n from '@/lib/i18n/useI18n';
 import { getDictionary } from '@/lib/i18n';
 import { DEFAULT_LOCALE } from '@/lib/i18n/routing';
@@ -187,7 +190,11 @@ export default function EscapeRoomChallenge({
 
   const apiCall = useCallback(
     async (path, init = {}) => {
-      const response = await fetch(getApiUrl(`${endpointBase}${path}`), {
+      // Mutations (submit, next, pause…) refresh the CSRF token and retry once
+      // when the API rejects a stale one, like the other live screens.
+      const method = String(init.method || 'GET').toUpperCase();
+      const doFetch = method === 'GET' || method === 'HEAD' ? fetch : fetchWithCsrfRetry;
+      const response = await doFetch(getApiUrl(`${endpointBase}${path}`), {
         cache: 'no-store',
         ...init,
         headers: {
@@ -821,15 +828,22 @@ export default function EscapeRoomChallenge({
               <ChallengeDebriefHeading>
                 <span className={styles.outcomeBadge}>{outcomeLabel}</span>
               </ChallengeDebriefHeading>
-              <p className={styles.finishedDates}>
-                {copy.start} {formatDate(state.started_at)} · {copy.end} {formatDate(state.finished_at)}
+              <p className={styles.finishedDates} data-debrief-meta>
+                {state.started_at ? <span>{copy.start} {formatDate(state.started_at)}</span> : null}
+                <span>{copy.end} {formatDate(state.finished_at)}</span>
               </p>
+              <div className={styles.debriefMetrics} data-debrief-metrics>
+                <p className={styles.progressSummary} data-debrief-primary>
+                  <strong>{progressedRiddles}/{totalRiddles}</strong>
+                  <span>{copy.progress}</span>
+                </p>
+              </div>
               <section className={styles.debriefPanel} aria-label={copy.debrief}>
                 <h3>{copy.debrief}</h3>
-                <p className={styles.progressSummary}>{copy.progress} : <strong>{progressedRiddles}/{totalRiddles}</strong></p>
-                <p>{copy.debriefNote}</p>
-                <ul>{copy.debriefQuestions.map((question) => <li key={question}>{question}</li>)}</ul>
+                <ul data-debrief-list="questions">{copy.debriefQuestions.map((question) => <li key={question}>{question}</li>)}</ul>
+                <p className={styles.debriefFootnote}>{copy.debriefNote}</p>
               </section>
+              <TeamIndicators indicators={deriveTeamIndicators({ completion: totalRiddles > 0 ? (progressedRiddles / totalRiddles) * 100 : null })} keys={['cohesion', 'problemSolving']} />
             </>
           ) : (
             <>

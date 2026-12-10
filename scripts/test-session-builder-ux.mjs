@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { dismissCookieBanner } from './helpers/cookie-banner.mjs';
 
 const baseUrl = process.env.SMOKE_FRONTEND_URL || 'http://localhost:3100';
 const activities = [
@@ -92,10 +93,7 @@ try {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(`${baseUrl}/${locale}/session-builder?sessionId=42`);
-    await page.getByRole('button', {
-      name: locale === 'en' ? 'Refuse analytics cookies' : 'Refuser les cookies de mesure',
-      exact: true,
-    }).click();
+    await dismissCookieBanner(page);
     await page.getByRole('heading', { name: session.name, exact: true }).waitFor();
     assert.ok(
       (await page
@@ -239,10 +237,11 @@ try {
         exact: true,
       })
       .waitFor();
-    await page.waitForFunction(() => Boolean(localStorage.getItem('selectedChallenges')));
+    // Local draft per session since #114 (lib/session-builder/drafts.js).
+    await page.waitForFunction(() => Boolean(localStorage.getItem('sessionBuilderDraft:42')));
     assert.deepEqual(
       await page.evaluate(() =>
-        JSON.parse(localStorage.getItem('selectedChallenges')).map((item) => item.id)
+        JSON.parse(localStorage.getItem('sessionBuilderDraft:42')).selectedChallenges.map((item) => item.id)
       ),
       [102, 103, 101]
     );

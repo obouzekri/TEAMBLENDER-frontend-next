@@ -17,6 +17,8 @@ import ChallengeRulesPanel from '../ChallengeRulesPanel';
 import ChallengeHeader from '../ChallengeHeader';
 import ChallengePresentation from '../ChallengePresentation';
 import ChallengeDebriefHeading from '../ChallengeDebriefHeading';
+import TeamIndicators from '../TeamIndicators';
+import { deriveSummaryIndicators } from '@/lib/challenges/teamIndicators';
 import useI18n from '@/lib/i18n/useI18n';
 import styles from './Copuzzle.module.css';
 
@@ -526,7 +528,7 @@ export default function CoPuzzleChallenge({ runtimePayload, socket, context, onC
                       </strong>
                       <span className={styles.summaryLabel}>{t('challengeCopuzzle.completion')}</span>
                     </div>
-                    <div className={styles.summaryCard}>
+                    <div className={styles.summaryCard} data-debrief-primary>
                       <strong className={styles.summaryValue}>
                         {Number(state.summary?.collective_score || 0)} / {Number(state.summary?.collective_score_max ?? 1000)}
                       </strong>
@@ -546,11 +548,14 @@ export default function CoPuzzleChallenge({ runtimePayload, socket, context, onC
                     </div>
                   </div>
                   {state.summary?.total_time_seconds > 0 ? (
-                    <div className={styles.summaryTime}>
-                      {t('challengeCopuzzle.totalTime')}: {Math.floor(Number(state.summary.total_time_seconds) / 60)}m{' '}
-                      {Number(state.summary.total_time_seconds) % 60}s
-                    </div>
+                    <p className={styles.summaryTime} data-debrief-meta>
+                      <span>
+                        {t('challengeCopuzzle.totalTime')} : {Math.floor(Number(state.summary.total_time_seconds) / 60)} min{' '}
+                        {String(Number(state.summary.total_time_seconds) % 60).padStart(2, '0')} s
+                      </span>
+                    </p>
                   ) : null}
+                  <TeamIndicators indicators={deriveSummaryIndicators(state, state.summary)} />
                 </div>
               ) : null}
             </>

@@ -8,6 +8,7 @@ import Footer from '@/components/Footer';
 import SessionLiveHeader from '@/components/SessionLiveHeader';
 import Modal from '@/components/ui/Modal';
 import StatusBadge, { getSessionStatusVariant } from '@/components/ui/StatusBadge';
+import { localizeChallengeName } from '@/lib/challenges/catalogLocalization';
 import { getApiUrl } from '@/lib/config';
 import { useSessionState } from '@/lib/useSessionState';
 import { clearStoredAuth, getAuthHeaders, getStoredCurrentUser, joinParticipantAuthenticated } from '@/lib/auth';
@@ -173,6 +174,15 @@ function ParticipantHome({ requestedSessionId }) {
     return id == null ? '' : String(id).trim();
   }, []);
 
+  // One status for the selected session, so the hero, the panel and the cards agree.
+  const selectedSessionStatus = getSessionStatusVariant(
+    sessionState?.status
+    || assignedSessions.find((session) => getSessionIdentifier(session) === String(sessionId))?.status
+  );
+  const isSelectedSessionFinished = Boolean(sessionId) && selectedSessionStatus === 'terminee';
+  const isSelectedSessionUpcoming = Boolean(sessionId) && selectedSessionStatus === 'a-venir';
+
+
   useEffect(() => {
     if (!ready || !sessionId) return;
 
@@ -316,11 +326,13 @@ function ParticipantHome({ requestedSessionId }) {
     };
   }, [ready, locale]);
 
+  // A session gets its first challenge as soon as it is created, but the challenge only opens
+  // once the facilitator launches it: sending people there earlier showed "Erreur 423: Locked".
   const challengeLink = useMemo(() => {
     const engine = String(stateEngineKey || runtime?.engine_key || '').trim();
-    if (!engine || !sessionId) return '';
+    if (!engine || !sessionId || selectedSessionStatus !== 'en-cours') return '';
     return withLocalePath(`/challenges/${encodeURIComponent(engine)}?sessionId=${encodeURIComponent(sessionId)}`);
-  }, [stateEngineKey, runtime, sessionId, withLocalePath]);
+  }, [stateEngineKey, runtime, sessionId, selectedSessionStatus, withLocalePath]);
 
   useEffect(() => {
     if (challengeLink) router.replace(challengeLink);
@@ -453,10 +465,14 @@ function ParticipantHome({ requestedSessionId }) {
               <p>
                 {!sessionId
                   ? t('participantSpace.findYourSessionsAndJoinYour')
-                  : t('participantSpace.yourSessionIsRunningTheActive')}
+                  : isSelectedSessionFinished
+                    ? t('participantSpace.sessionFinishedThanks')
+                    : isSelectedSessionUpcoming
+                      ? t('participantSpace.sessionNotStartedYet')
+                      : t('participantSpace.yourSessionIsRunningTheActive')}
               </p>
             </div>
-            {sessionId ? (
+            {sessionId && !isSelectedSessionFinished ? (
               <div className="participant-hero__actions">
                 {challengeLink ? (
                   <Link className="btn-primary" href={challengeLink}>
@@ -564,7 +580,9 @@ function ParticipantHome({ requestedSessionId }) {
                           </button>
                         ) : (
                           <span className="participant-session-card__waiting-status">
-                            {t('participantSpace.waitingForLaunch')}
+                            {statusVariant === 'terminee'
+                              ? t('participantSpace.sessionFinishedCard')
+                              : t('participantSpace.waitingForLaunch')}
                           </span>
                         )}
                       </div>
@@ -613,7 +631,7 @@ function ParticipantHome({ requestedSessionId }) {
               sessionObjective={sessionDetails?.objective}
               challenges={sessionChallenges}
               activeChallengeId={sessionState?.active_challenge_id || sessionState?.current_challenge?.id || null}
-              activeChallengeName={runtime?.challenge_name || sessionState?.current_challenge?.name || sessionState?.current_challenge?.engine_key || ''}
+              activeChallengeName={localizeChallengeName(sessionState?.current_challenge, locale) || runtime?.challenge_name || sessionState?.current_challenge?.engine_key || ''}
               showAdvanceButton={false}
             />
           </section>
@@ -625,7 +643,13 @@ function ParticipantHome({ requestedSessionId }) {
           <section className="feature-card participant-panel participant-panel--wide">
             <div className="participant-panel__head">
               <div>
-                <p className="eyebrow">{t('participantSpace.activeSession')}</p>
+                <p className="eyebrow">
+                  {isSelectedSessionFinished
+                    ? t('participantSpace.finishedSession')
+                    : isSelectedSessionUpcoming
+                      ? t('participantSpace.upcomingSession')
+                      : t('participantSpace.activeSession')}
+                </p>
                 <h2>{t('participantSpace.sessionInformation')}</h2>
               </div>
             </div>
@@ -634,8 +658,10 @@ function ParticipantHome({ requestedSessionId }) {
             </p>
             {stateEngineKey || runtime?.engine_key ? (
               <p className="participant-meta-line participant-meta-line--strong">
-                {t('participantSpace.activeChallenge')} <strong>{sessionState?.current_challenge?.name || stateEngineKey || runtime?.challenge_name || runtime?.engine_key}</strong>
+                {t('participantSpace.activeChallenge')} <strong>{localizeChallengeName(sessionState?.current_challenge, locale) || stateEngineKey || runtime?.challenge_name || runtime?.engine_key}</strong>
               </p>
+            ) : isSelectedSessionFinished ? (
+              <p className="participant-help-text">{t('participantSpace.sessionFinishedThanks')}</p>
             ) : sessionId && !joining && !sessionError && !runtimeError ? (
               <p className="participant-help-text">
                 {flowMode === 'auto'
