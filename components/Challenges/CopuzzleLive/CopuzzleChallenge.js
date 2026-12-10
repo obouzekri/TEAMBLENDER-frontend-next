@@ -17,6 +17,8 @@ import ChallengeRulesPanel from '../ChallengeRulesPanel';
 import ChallengeHeader from '../ChallengeHeader';
 import ChallengePresentation from '../ChallengePresentation';
 import ChallengeDebriefHeading from '../ChallengeDebriefHeading';
+import TeamIndicators from '../TeamIndicators';
+import { deriveSummaryIndicators } from '@/lib/challenges/teamIndicators';
 import useI18n from '@/lib/i18n/useI18n';
 import styles from './Copuzzle.module.css';
 
@@ -553,6 +555,7 @@ export default function CoPuzzleChallenge({ runtimePayload, socket, context, onC
                       </span>
                     </p>
                   ) : null}
+                  <TeamIndicators indicators={deriveSummaryIndicators(state, state.summary)} />
                 </div>
               ) : null}
             </>

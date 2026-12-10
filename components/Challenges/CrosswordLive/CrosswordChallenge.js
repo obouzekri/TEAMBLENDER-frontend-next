@@ -11,6 +11,8 @@ import ChallengeTimerCard from '../ChallengeTimerCard';
 import ChallengeActionFeedback from '../ChallengeActionFeedback';
 import ChallengePresentation from '../ChallengePresentation';
 import ChallengeDebriefHeading from '../ChallengeDebriefHeading';
+import TeamIndicators from '../TeamIndicators';
+import { deriveTeamIndicators } from '@/lib/challenges/teamIndicators';
 import styles from './CrosswordChallenge.module.css';
 import { pickLocalized } from '@/lib/i18n';
 
@@ -577,6 +579,11 @@ export default function CrosswordChallenge({ runtimePayload, socket, context, on
                   </div>
                 </li>)}
               </ol>}
+              <TeamIndicators indicators={deriveTeamIndicators({
+                completion: crossword.completionPercent,
+                contributions: (crossword.scores || []).map((entry) => entry.score),
+                participants: (crossword.scores || []).length,
+              })} />
             </section>}
             <div className={styles.playLayout}>
               <section className={`${styles.card} ${styles.boardPanel}`} aria-label={copy.board}>
