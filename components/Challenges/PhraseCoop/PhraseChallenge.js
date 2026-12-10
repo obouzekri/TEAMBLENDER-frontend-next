@@ -14,6 +14,8 @@ import ChallengeRulesPanel from '../ChallengeRulesPanel';
 import ChallengeHeader from '../ChallengeHeader';
 import ChallengePresentation from '../ChallengePresentation';
 import ChallengeDebriefHeading from '../ChallengeDebriefHeading';
+import TeamIndicators from '../TeamIndicators';
+import { deriveSummaryIndicators } from '@/lib/challenges/teamIndicators';
 import useI18n from '@/lib/i18n/useI18n';
 import styles from './PhraseCoop.module.css';
 
@@ -425,6 +427,7 @@ export default function PhraseChallenge({ runtimePayload, socket, context, onCha
                       </ul>
                     </section>
                   </div>
+                  <TeamIndicators indicators={deriveSummaryIndicators(state, summary)} />
                 </div>
               ) : null}
 

@@ -19,6 +19,8 @@ import ChallengeRulesPanel from '../ChallengeRulesPanel';
 import ChallengeHeader from '../ChallengeHeader';
 import ChallengePresentation from '../ChallengePresentation';
 import ChallengeDebriefHeading from '../ChallengeDebriefHeading';
+import TeamIndicators from '../TeamIndicators';
+import { deriveTeamIndicators } from '@/lib/challenges/teamIndicators';
 import useI18n from '@/lib/i18n/useI18n';
 import { getDictionary } from '@/lib/i18n';
 import { DEFAULT_LOCALE } from '@/lib/i18n/routing';
@@ -841,6 +843,7 @@ export default function EscapeRoomChallenge({
                 <ul data-debrief-list="questions">{copy.debriefQuestions.map((question) => <li key={question}>{question}</li>)}</ul>
                 <p className={styles.debriefFootnote}>{copy.debriefNote}</p>
               </section>
+              <TeamIndicators indicators={deriveTeamIndicators({ completion: totalRiddles > 0 ? (progressedRiddles / totalRiddles) * 100 : null })} keys={['cohesion', 'problemSolving']} />
             </>
           ) : (
             <>

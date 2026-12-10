@@ -14,6 +14,8 @@ import ChallengeRulesPanel from '../ChallengeRulesPanel';
 import ChallengeHeader from '../ChallengeHeader';
 import ChallengePresentation from '../ChallengePresentation';
 import ChallengeDebriefHeading from '../ChallengeDebriefHeading';
+import TeamIndicators from '../TeamIndicators';
+import { deriveSummaryIndicators } from '@/lib/challenges/teamIndicators';
 import useI18n from '@/lib/i18n/useI18n';
 import useBodyScrollLock from '@/lib/useBodyScrollLock';
 import styles from './Labyrinthe.module.css';
@@ -824,6 +826,7 @@ export default function LabyrintheLive({ runtimePayload, socket, context, onChal
                     <article className={styles.debriefMetric}><span>{t('challengeLabyrinth.finalTime')}</span><strong>{labyFinalSummary.finalTimeLabel}</strong></article>
                     <article className={styles.debriefMetric}><span>{t('challengeLabyrinth.status')}</span><strong>{labyFinalSummary.finalStatusLabel}</strong></article>
                   </div>
+                  <TeamIndicators indicators={deriveSummaryIndicators(state, state?.summary, { participants: labyFinalSummary.totalPlayers })} />
                   {maze ? (
                     <div className={`${styles.miniGrid} ${colsClass} ${styles.solutionMiniGrid} ${styles.debriefMiniGrid}`} data-board-direction="ltr">
                       {Array.from({ length: mazeRows }).map((_, row) => (
@@ -946,6 +949,7 @@ export default function LabyrintheLive({ runtimePayload, socket, context, onChal
                         <article className={styles.debriefMetric}><span>{t('challengeLabyrinth.finalTime')}</span><strong>{labyFinalSummary.finalTimeLabel}</strong></article>
                         <article className={styles.debriefMetric}><span>{t('challengeLabyrinth.status')}</span><strong>{labyFinalSummary.finalStatusLabel}</strong></article>
                       </div>
+                      <TeamIndicators indicators={deriveSummaryIndicators(state, state?.summary, { participants: labyFinalSummary.totalPlayers })} />
                     </div>
                   ) : null}
                   <p className={styles.gameStatus}>

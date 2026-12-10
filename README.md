@@ -62,7 +62,7 @@ Frontend cible du produit TeamBlender (migration depuis le legacy).
 - La vue rapide est secondaire et compacte. Les titres Sessions et Participants retrouvent l'accent colore du produit, sans grands fonds colores.
 - Les filtres n'ont pas de cadre externe: recherche et statut restent visibles; la commande Periode affiche les deux dates a la demande et conserve leur valeur lorsqu'elle est repliee. Reinitialiser apparait seulement si un filtre est actif.
 - La pagination est masquee pour zero ou une page; au-dela, elle reste compacte et alignee a droite. Les listes utilisent le defilement de la page plutot que des zones imbriquees.
-- Le compteur « X sessions affichees sur Y » accorde le pluriel et n'affiche jamais un total inferieur au nombre de sessions visibles. En demo (`/demo`), le total est connu des le rendu serveur (plus de « 2 sur 0 » dans le HTML). La commande Periode utilise un chevron SVG decoratif, sans « + » textuel.
+- Le compteur « X sessions affichees sur Y » accorde le pluriel et n'affiche jamais un total inferieur au nombre de sessions visibles. En demo (`/demo`), le total est connu des le rendu serveur (plus de « 2 sur 0 » dans le HTML). La commande Periode utilise un chevron SVG decoratif, sans « + » textuel. En demo, la bulle « Commencez ici » se place a cote du bouton « Creer une session » (au-dessus sur mobile) pour ne jamais masquer les filtres.
 - Les champs de recherche, statut et dates conservent une marge interieure horizontale de 16 px et un espacement de 16 px entre eux, sans deborder de leur cadre sur mobile.
 - Validation: `node scripts/test-home-session-filters.mjs` (frontend sur 3100, Chrome disponible, API simulees): FR/EN, largeurs de 320 a 1755 px, ouverture au clavier de la periode, saisie, conservation et reinitialisation des filtres, pagination conditionnelle et navigation.
 
@@ -88,10 +88,17 @@ Frontend cible du produit TeamBlender (migration depuis le legacy).
 - Les libelles obligatoires, l'autocompletion, le lien email et la politique de confidentialite restent accessibles au clavier. L'envoi conserve la protection CSRF, le champ anti-spam, les etats d'attente, les erreurs avec conservation du brouillon et la confirmation.
 - Validation : `node scripts/test-contact-ux.mjs` (frontend sur 3100, Chrome disponible, API simulees sans envoi d'email) : FR/EN, clair/sombre/automatique, 320 a 1440 px, hauteur compacte (page < 1260 px et formulaire < 980 px a 1440 px depuis l'ajout des champs d'activation), clavier, validation, champs facultatifs, requete et CSRF, attente, erreurs 429/500/reseau, nouvelle tentative et succes.
 
+### Page d'accueil (refonte 2026-11-29)
+
+- Direction « cinq autour d'une table » : palette du reste du site (variables globales de `01-tokens-and-themes.css` : fond `--bg`, sections alternees `--bg-soft`, encre `--ink`), bleu de la marque reserve aux actions, violet du logo reserve au temps (minuteur, minutes du deroule), bleu nuit pour le dernier appel a l'action. Titres en Familjen Grotesk (`--font-home-display`, chargee par `app/layout.js` sans preload), en IBM Plex Sans Arabic pour l'arabe, sans espacement negatif. Styles dans `components/Home/HomeLanding.module.css`, theme sombre par `:root[data-theme='dark']`, mise en page en proprietes logiques (s'inverse seule en arabe).
+- Ordre des sections (`app/page.js`, composants `components/Home/`) : hero avec illustration de cinq joueurs autour du minuteur (initiales fictives, bouton « Voir l'ecran de l'animateur » qui ouvre la vraie capture de `/demo`) ; deroule d'un defi de 20 minutes (0, 2, 5, 25 min) ; cinq defis du catalogue en liste (nom, sous-titre, joueurs recommandes, lien vers la fiche) ; « Pour qui » ; ce que l'on observe apres la session avec la mention RGPD ; FAQ (`HOME_FAQ_BY_LOCALE`, la meme que les donnees structurees) ; dernier appel a l'action.
+- Aucun temoignage, logo client ni chiffre d'usage n'est affiche. Les textes viennent du dictionnaire (`landing.*`) et de `lib/landing/landingContent.js` (profils, resultats, libelles des boutons) ; le contenu d'accueil du CMS n'est plus lu par la page.
+- Validation manuelle : FR/EN/AR, clair/sombre, 390, 768 et 1440 px, sans defilement horizontal.
+
 ### Pied de page et section « Pour qui »
 
 - Le pied de page affiche `contact@teamblender.io` (lien `mailto:`) dans la colonne Contact, sous « Parler a un expert ». Le lien LinkedIn pointe vers la page publique de l'entreprise.
-- La section « Pour qui » de l'accueil presente trois profils : RH, managers, et coachs, formateurs et Scrum Masters qui animent des formations, ateliers ou retrospectives en entreprise. Trois colonnes sur desktop, une colonne a partir de 1024 px. Les textes des cartes restent sombres sur fond blanc en theme sombre.
+- La section « Pour qui » de l'accueil presente trois profils : RH, managers, et coachs, formateurs et Scrum Masters qui animent des formations, ateliers ou retrospectives en entreprise. Trois colonnes ouvertes (sans carte) sur desktop a partir de 900 px, une colonne en dessous, chacune marquee par un filet de couleur.
 
 ### Page Tarifs
 
@@ -229,6 +236,8 @@ Validation: `npm run test:unit:truthfulness`, `npm run test:ux:quiz` et `npm run
 - Les neuf challenges chronometres retirent le panneau Chrono et l'horloge de l'en-tete en debrief, sans modifier le minuteur ni ses commandes pendant le jeu.
 - L'analyse occupe toute la largeur; les contenus secondaires utiles passent sous le bilan et les panneaux vides sont masques. Le temps total reste une donnee de resultat.
 - Les titres du bilan et des enseignements sont renforces, les indicateurs agrandis et les emoticones decoratives du debrief retirees. Les scores et conclusions restent issus des donnees existantes.
+- Indicateurs d'equipe dans les debriefs (`components/Challenges/TeamIndicators.js`, calcul dans `lib/challenges/teamIndicators.js`): radar et barres de cohesion, communication, leadership partage et resolution de problemes (0-100), toujours collectifs. Phrase, CoPuzzle, Pixel Architect et Labyrinthe les tirent du resume du challenge (avancement, score, messages du chat); Mots croises ajoute le leadership partage (equilibre des mots trouves par joueur); Escape Room et Vrai ou Mensonge affichent cohesion et resolution seulement; le Quiz affiche la repartition des points (`ScoreBars`). Un indicateur sans donnee est affiche « Non mesure », jamais invente. Lab d'Innovation et Mission Critique gardent leurs indicateurs calcules par le backend.
+- Debrief final de session (`/session-results/[sessionId]`): profil d'equipe de la session (participation, reussite des challenges, equilibre des contributions) et barre de reussite par challenge. Test: `npm run test:unit:team-indicators`.
 - Validation: `npm run test:ux:debrief` avec le frontend sur le port 3100 et Chrome disponible. Les 72 transitions jeu/debrief simulees couvrent les neuf challenges, les roles facilitateur/participant, FR/EN et desktop/mobile en clair/sombre; elles verifient la disparition effective des horloges, la largeur du contenu, les titres, le contraste des indicateurs (minimum 4.5:1) et l'absence de debordement horizontal.
 
 ### Accessibilite et fiabilite partagees
