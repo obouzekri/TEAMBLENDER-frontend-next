@@ -14,6 +14,8 @@ import ChallengeRulesPanel from '../ChallengeRulesPanel';
 import ChallengeHeader from '../ChallengeHeader';
 import ChallengePresentation from '../ChallengePresentation';
 import ChallengeDebriefHeading from '../ChallengeDebriefHeading';
+import TeamIndicators from '../TeamIndicators';
+import { deriveSummaryIndicators } from '@/lib/challenges/teamIndicators';
 import useI18n from '@/lib/i18n/useI18n';
 import useBodyScrollLock from '@/lib/useBodyScrollLock';
 import styles from './Labyrinthe.module.css';
@@ -272,6 +274,10 @@ export default function LabyrintheLive({ runtimePayload, socket, context, onChal
   const canMoveDir = canMoveSolo && !isRespawning;
   // Covers both the very first spawn and every post-penalty respawn: in both cases the player must click a glowing START cell.
   const needsStartSelection = canMoveSolo && !hasSelectedStart;
+  // A new level also asks for the start cell, but with an empty move history: only a penalty leaves a decision behind.
+  const isRespawnAfterLostLife = isRespawning
+    && Array.isArray(myParticipantState?.solo?.dec)
+    && myParticipantState.solo.dec.length > 0;
 
   const chatEnabled = state?.config?.chat?.enabled !== false && Boolean(socket);
 
@@ -330,10 +336,6 @@ export default function LabyrintheLive({ runtimePayload, socket, context, onChal
       (sum, [, participant]) => sum + Math.max(0, Number(participant?.lives_remaining || 0)),
       0
     );
-    const totalCasesTraversed = participantEntries.reduce((sum, [, participant]) => {
-      const pathLength = Array.isArray(participant?.solo?.path) ? participant.solo.path.length : 0;
-      return sum + Math.max(0, pathLength - 1);
-    }, 0);
     const finalTimeSeconds = Math.max(0, Number(timer?.duration_seconds || 0) - Number(timer?.remaining_seconds || 0));
     const finalTimeLabel = formatDurationLabel(finalTimeSeconds);
     const rawStatus = String(laby?.result?.status || '').trim().toLowerCase();
@@ -349,7 +351,6 @@ export default function LabyrintheLive({ runtimePayload, socket, context, onChal
     return {
       totalPlayers,
       totalTeamLivesRemaining,
-      totalCasesTraversed,
       collectiveScore: Number(state?.summary?.collective_score || 0),
       collectiveScoreMax: Number(state?.summary?.collective_score_max ?? 1000),
       finalTimeLabel,
@@ -543,9 +544,7 @@ export default function LabyrintheLive({ runtimePayload, socket, context, onChal
           : null;
       const impactedCellKey = posKey(impactedPos);
       if (impactedCellKey) {
-        const visualTone = String(payload?.outcome || '').trim() === 'backtrack'
-          ? 'blocked'
-          : String(payload?.outcome || '').trim();
+        const visualTone = String(payload?.outcome || '').trim();
         setFlashCellKey(impactedCellKey);
         setFlashCellTone(visualTone);
         window.setTimeout(() => {
@@ -605,12 +604,6 @@ export default function LabyrintheLive({ runtimePayload, socket, context, onChal
             ...pickLocalized(NO_LIVES_LEFT_MESSAGE, locale),
           });
         }
-        return;
-      }
-      if (outcome === 'backtrack') {
-        setMoveFeedback(t('challengeLabyrinth.noGoingBackThisCorridorCloses'));
-        setMoveFeedbackTone('warning');
-        showMicroCue(impactedCellKey || playerPosKey, 'warning', t('challengeLabyrinth.noGoingBack'));
         return;
       }
       if (outcome === 'wall') {
@@ -828,12 +821,12 @@ export default function LabyrintheLive({ runtimePayload, socket, context, onChal
                   <ChallengeDebriefHeading />
                   <p>{labyFinalSummary.summaryMessage}</p>
                   <div className={styles.debriefMetrics} data-debrief-metrics>
-                    <article className={styles.debriefMetric}><span>{t('challengeLabyrinth.teamScore')}</span><strong>{labyFinalSummary.collectiveScore} / {labyFinalSummary.collectiveScoreMax}</strong></article>
+                    <article className={styles.debriefMetric} data-debrief-primary><span>{t('challengeLabyrinth.teamScore')}</span><strong>{labyFinalSummary.collectiveScore} / {labyFinalSummary.collectiveScoreMax}</strong></article>
                     <article className={styles.debriefMetric}><span>{t('challengeLabyrinth.remainingLives')}</span><strong>{labyFinalSummary.totalTeamLivesRemaining}</strong></article>
-                    <article className={styles.debriefMetric}><span>{t('challengeLabyrinth.cellsTraversed')}</span><strong>{labyFinalSummary.totalCasesTraversed}</strong></article>
                     <article className={styles.debriefMetric}><span>{t('challengeLabyrinth.finalTime')}</span><strong>{labyFinalSummary.finalTimeLabel}</strong></article>
                     <article className={styles.debriefMetric}><span>{t('challengeLabyrinth.status')}</span><strong>{labyFinalSummary.finalStatusLabel}</strong></article>
                   </div>
+                  <TeamIndicators indicators={deriveSummaryIndicators(state, state?.summary, { participants: labyFinalSummary.totalPlayers })} />
                   {maze ? (
                     <div className={`${styles.miniGrid} ${colsClass} ${styles.solutionMiniGrid} ${styles.debriefMiniGrid}`} data-board-direction="ltr">
                       {Array.from({ length: mazeRows }).map((_, row) => (
@@ -851,8 +844,8 @@ export default function LabyrintheLive({ runtimePayload, socket, context, onChal
                               style={buildMazeCellStyle(maze, row, col)}
                               aria-hidden="true"
                             >
-                              {allStartKeys.has(key) ? <span className={styles.cellStartBadge} aria-label={t('challengeLabyrinth.start')}>S</span> : null}
-                              {key === endCellKey ? <span className={styles.cellExitBadge} aria-label={t('challengeLabyrinth.exit2')}>E</span> : null}
+                              {allStartKeys.has(key) ? <span className={styles.cellStartBadge} aria-label={t('challengeLabyrinth.start')}>{t('challengeLabyrinth.startBadge')}</span> : null}
+                              {key === endCellKey ? <span className={styles.cellExitBadge} aria-label={t('challengeLabyrinth.exit2')}>{t('challengeLabyrinth.exitBadge')}</span> : null}
                               {safePathKeys.has(key) ? <span className={styles.cellSolutionDot}>●</span> : null}
                               {Boolean(revealedTraps[key]) || (revealMazeTraps && mazeTrapKeys.has(key)) ? <span className={styles.cellTrapKnownIcon}><Bomb size={14} aria-hidden="true" /></span> : null}
                             </div>
@@ -919,8 +912,8 @@ export default function LabyrintheLive({ runtimePayload, socket, context, onChal
                                   style={buildMazeCellStyle(maze, row, col)}
                                   aria-label={`Case ${row + 1}-${col + 1}`}
                                 >
-                                  {allStartKeys.has(key) ? <span className={styles.cellStartBadge} aria-label={t('challengeLabyrinth.start')}>S</span> : null}
-                                  {key === endCellKey ? <span className={styles.cellExitBadge} aria-label={t('challengeLabyrinth.exit2')}>E</span> : null}
+                                  {allStartKeys.has(key) ? <span className={styles.cellStartBadge} aria-label={t('challengeLabyrinth.start')}>{t('challengeLabyrinth.startBadge')}</span> : null}
+                                  {key === endCellKey ? <span className={styles.cellExitBadge} aria-label={t('challengeLabyrinth.exit2')}>{t('challengeLabyrinth.exitBadge')}</span> : null}
                                   {Boolean(revealedTraps[key]) || (revealMazeTraps && mazeTrapKeys.has(key)) ? <span className={styles.cellTrapKnownIcon}>{labyPhase === 'done' ? <Bomb size={14} aria-hidden="true" /> : '💣'}</span> : null}
                                   {key === flashCellKey && flashCellTone === 'trap' ? <span className={styles.cellTrapIcon}>💥</span> : null}
                                   {key === flashCellKey && flashCellTone === 'blocked' ? <span className={styles.cellBlockedIcon}>⛔</span> : null}
@@ -953,10 +946,10 @@ export default function LabyrintheLive({ runtimePayload, socket, context, onChal
                       <p>{labyFinalSummary.summaryMessage}</p>
                       <div className={styles.debriefMetrics} data-debrief-metrics>
                         <article className={styles.debriefMetric}><span>{t('challengeLabyrinth.remainingLives')}</span><strong>{labyFinalSummary.totalTeamLivesRemaining}</strong></article>
-                        <article className={styles.debriefMetric}><span>{t('challengeLabyrinth.cellsTraversed')}</span><strong>{labyFinalSummary.totalCasesTraversed}</strong></article>
                         <article className={styles.debriefMetric}><span>{t('challengeLabyrinth.finalTime')}</span><strong>{labyFinalSummary.finalTimeLabel}</strong></article>
                         <article className={styles.debriefMetric}><span>{t('challengeLabyrinth.status')}</span><strong>{labyFinalSummary.finalStatusLabel}</strong></article>
                       </div>
+                      <TeamIndicators indicators={deriveSummaryIndicators(state, state?.summary, { participants: labyFinalSummary.totalPlayers })} />
                     </div>
                   ) : null}
                   <p className={styles.gameStatus}>
@@ -966,6 +959,15 @@ export default function LabyrintheLive({ runtimePayload, socket, context, onChal
                   </p>
                   <p className={styles.muted}>{t('challengeLabyrinth.possibleMazeRoutes')}:</p>
                 </>
+              ) : null}
+
+              {needsStartSelection ? (
+                <p className={styles.startHint} role="status">
+                  <span className={styles.startHintBadge} aria-hidden="true">{t('challengeLabyrinth.startBadge')}</span>
+                  <span>{isRespawnAfterLostLife
+                    ? t('challengeLabyrinth.startHintRespawn')
+                    : t('challengeLabyrinth.startHintFirst')}</span>
+                </p>
               ) : null}
 
               <div
@@ -1026,8 +1028,8 @@ export default function LabyrintheLive({ runtimePayload, socket, context, onChal
                           cellPlayers.length ? `${t('challengeLabyrinth.players')}: ${cellPlayers.map((entry) => entry.name).join(', ')}` : '',
                         ].filter(Boolean).join(', ')}
                       >
-                        {allStartKeys.has(key) ? <span className={styles.cellStartBadge} aria-label={t('challengeLabyrinth.start')}>S</span> : null}
-                        {key === endCellKey ? <span className={styles.cellExitBadge} aria-label={t('challengeLabyrinth.exit2')}>E</span> : null}
+                        {allStartKeys.has(key) ? <span className={styles.cellStartBadge} aria-label={t('challengeLabyrinth.start')}>{t('challengeLabyrinth.startBadge')}</span> : null}
+                        {key === endCellKey ? <span className={styles.cellExitBadge} aria-label={t('challengeLabyrinth.exit2')}>{t('challengeLabyrinth.exitBadge')}</span> : null}
                         {key === flashCellKey && flashCellTone === 'trap' ? <span className={styles.cellTrapIcon}>💥</span> : null}
                         {Boolean(revealedTraps[key]) ? <span className={styles.cellTrapKnownIcon}>{labyPhase === 'done' ? <Bomb size={14} aria-hidden="true" /> : '💣'}</span> : null}
                         {key === flashCellKey && flashCellTone === 'blocked' ? <span className={styles.cellBlockedIcon}>⛔</span> : null}
@@ -1166,8 +1168,8 @@ export default function LabyrintheLive({ runtimePayload, socket, context, onChal
                         style={buildMazeCellStyle(maze, row, col)}
                         aria-hidden="true"
                       >
-                        {allStartKeys.has(key) ? <span className={styles.cellStartBadge} aria-label={t('challengeLabyrinth.start')}>S</span> : null}
-                        {key === endCellKey ? <span className={styles.cellExitBadge} aria-label={t('challengeLabyrinth.exit2')}>E</span> : null}
+                        {allStartKeys.has(key) ? <span className={styles.cellStartBadge} aria-label={t('challengeLabyrinth.start')}>{t('challengeLabyrinth.startBadge')}</span> : null}
+                        {key === endCellKey ? <span className={styles.cellExitBadge} aria-label={t('challengeLabyrinth.exit2')}>{t('challengeLabyrinth.exitBadge')}</span> : null}
                         {safePathKeys.has(key) ? <span className={styles.cellSolutionDot}>●</span> : null}
                         {revealMazeTraps && mazeTrapKeys.has(key) ? <span className={styles.cellTrapKnownIcon}>{labyPhase === 'done' ? <Bomb size={14} aria-hidden="true" /> : '💣'}</span> : null}
                       </div>

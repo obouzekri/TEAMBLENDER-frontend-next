@@ -395,7 +395,7 @@ export default function DemoClient() {
             demoSessions={demoSessions}
             demoMembers={demoMembers}
             onDemoCreateSession={() => goToStep('prepare')}
-            renderDemoCreateAction={(action) => renderHint('dashboard', action)}
+            renderDemoCreateAction={(action) => renderHint('dashboard', action, { placement: 'start' })}
           />
         ) : null}
 

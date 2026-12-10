@@ -14,6 +14,8 @@ import ChallengeRulesPanel from '../ChallengeRulesPanel';
 import ChallengeHeader from '../ChallengeHeader';
 import ChallengePresentation from '../ChallengePresentation';
 import ChallengeDebriefHeading from '../ChallengeDebriefHeading';
+import TeamIndicators from '../TeamIndicators';
+import { deriveTeamIndicators } from '@/lib/challenges/teamIndicators';
 import styles from './VraiOuMensonge.module.css';
 import useI18n from '@/lib/i18n/useI18n';
 import { getLocaleMeta } from '@/lib/i18n/routing';
@@ -1146,7 +1148,7 @@ export default function VraiOuMensongeChallenge({ runtimePayload, socket, contex
                 <strong>{totalCycles}</strong>
                 <span>{t('vom.playedCycles')}</span>
               </article>
-              <article className={styles.finalSummaryItem}>
+              <article className={styles.finalSummaryItem} data-debrief-primary>
                 <strong>{ranking[0]?.score ?? 0}{maxPoints > 0 ? <small> / {maxPoints}</small> : null}</strong>
                 <span>{t('vom.bestScore')}</span>
               </article>
@@ -1164,6 +1166,13 @@ export default function VraiOuMensongeChallenge({ runtimePayload, socket, contex
                 {ranking.map((entry, index) => renderLeaderboardRow(entry, index, { compact: true, keyPrefix: 'final' }))}
               </div>
             </div>
+            <TeamIndicators
+              keys={['cohesion', 'problemSolving']}
+              indicators={deriveTeamIndicators({
+                completion: maxPoints > 0 && ranking.length ? (ranking.reduce((sum, entry) => sum + Number(entry.score || 0), 0) / ranking.length / maxPoints) * 100 : null,
+                contributions: ranking.map((entry) => entry.score),
+              })}
+            />
           </section>
         ) : null}
 

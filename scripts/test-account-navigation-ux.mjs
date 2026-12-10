@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { chromium } from 'playwright';
 import fr from '../lib/i18n/dictionaries/fr.js';
 import en from '../lib/i18n/dictionaries/en.js';
+import { dismissCookieBanner } from './helpers/cookie-banner.mjs';
 
 const baseUrl = process.env.SMOKE_FRONTEND_URL || 'http://127.0.0.1:3100';
 const browser = await chromium.launch({
@@ -69,8 +70,7 @@ async function check({ role, locale, width, theme, colorScheme = 'light' }) {
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(`${baseUrl}/${locale}/account?tab=invoices&source=navigation-test`);
     await page.locator('.account-panel.is-active').waitFor();
-    const rejectCookies = page.getByRole('button', { name: 'Refuser les cookies de mesure', exact: true });
-    if (await rejectCookies.isVisible()) await rejectCookies.click();
+    await dismissCookieBanner(page);
     await page.evaluate(() => document.fonts.ready);
     const accountHeaderPadding = await page.locator('.account-page-header').evaluate((element) => {
       const styles = getComputedStyle(element);
@@ -147,18 +147,15 @@ async function check({ role, locale, width, theme, colorScheme = 'light' }) {
     assert.match((await downloadPromise).suggestedFilename(), /^invoice-navigation-\d+\.pdf$/);
     await page.locator('#account-tab-pricing').click();
     await page.getByRole('button', { name: account.annual, exact: false }).click();
-    await page.locator('.account-pricing-control-group select').selectOption('EUR');
-    await page.locator('.account-plan-card-actions__primary').first().click();
-    await page.getByRole('dialog', { name: 'Finaliser le paiement', exact: true }).waitFor();
-    await page.keyboard.press('Escape');
-    await page.getByRole('dialog', { name: 'Finaliser le paiement', exact: true }).waitFor({ state: 'hidden' });
     await page.evaluate(() => window.scrollTo({ top: 0, left: 0, behavior: 'instant' }));
     await page.locator('#account-tab-invoices').click();
     assert.equal(await invoicePanel.evaluate((element) => element.scrollTop), 0);
     await page.locator('#account-tab-pricing').click();
-    assert.equal(await page.locator('.account-pricing-control-group select').inputValue(), 'EUR');
     assert.ok(await page.getByRole('button', { name: account.annual, exact: false }).evaluate((element) => element.classList.contains('is-active')));
     assert.deepEqual(errors, []);
+    // Paid plans are activated on request (no card checkout since 2026-11-12): the button opens the contact form.
+    await page.locator('.account-plan-card-actions__primary').first().click();
+    await page.waitForURL(new RegExp(`/${locale}/contact\\?plan=team$`));
   } finally {
     await context.close();
   }

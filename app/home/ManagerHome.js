@@ -21,6 +21,7 @@ import guideStyles from './StartupGuide.module.css';
 import homeStyles from './ManagerHome.module.css';
 import { translate } from '@/lib/i18n';
 import { formatDateTime } from '@/lib/i18n/format';
+import { notifyPlanLimit } from '@/lib/plan-limit';
 
 function pickDisplayName(user) {
   if (!user || typeof user !== 'object') return 'Manager';
@@ -72,22 +73,6 @@ function normalizeParticipant(participant) {
 
 function isValidEmail(value) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || '').trim());
-}
-
-function formatPaywallMessage(payload, fallbackMessage) {
-  const baseMessage = String(payload?.error || fallbackMessage || '').trim();
-  if (payload?.code !== 'PLAN_LIMIT_REACHED') {
-    return baseMessage;
-  }
-
-  const conversionHint = String(payload?.details?.conversion?.title || '').trim();
-  const ctaPath = String(payload?.details?.conversion?.cta_path || '').trim() || '/pricing';
-
-  if (!conversionHint) {
-    return `${baseMessage} Consultez ${ctaPath} pour activer Pro.`;
-  }
-
-  return `${baseMessage} ${conversionHint} (${ctaPath}).`;
 }
 
 function formatSessionDate(value, locale = 'en') {
@@ -360,6 +345,7 @@ export default function ManagerHome({
   const startupGuideSteps = useMemo(() => getStartupGuideSteps(locale), [locale]);
   const [isStartupGuideOpen, setIsStartupGuideOpen] = useState(false);
   const guard = useManagerGuard(demoMode);
+  const GreetingHeading = demoMode ? 'h2' : 'h1';
   const { toasts, removeToast, error: showErrorToast, loading: showLoadingToast, success: showSuccessToast } = useToast();
   const [sessions, setSessions] = useState(() => (demoMode ? demoSessions : []));
   const [members, setMembers] = useState(() => (demoMode ? demoMembers : []));
@@ -378,14 +364,15 @@ export default function ManagerHome({
   const [sessionFromDate, setSessionFromDate] = useState('');
   const [sessionToDate, setSessionToDate] = useState('');
   const [sessionsPage, setSessionsPage] = useState(1);
-  const [sessionsPagination, setSessionsPagination] = useState({
-    total: 0,
+  const [sessionsPagination, setSessionsPagination] = useState(() => ({
+    // En démo, le total est connu dès le rendu serveur : sinon le HTML affiche « 2 sur 0 ».
+    total: demoMode ? demoSessions.length : 0,
     page: 1,
     limit: 12,
     totalPages: 1,
     hasNextPage: false,
     hasPrevPage: false,
-  });
+  }));
   const [formAttempted, setFormAttempted] = useState(false);
   const [memberFormStatus, setMemberFormStatus] = useState('');
   const [showParticipantForm, setShowParticipantForm] = useState(false);
@@ -733,6 +720,10 @@ export default function ManagerHome({
       });
       const body = await response.json().catch(() => null);
       if (!response.ok || !body?.id) {
+        if (notifyPlanLimit(body)) {
+          setDuplicateSource(null);
+          return;
+        }
         throw new Error(body?.error || `Error ${response.status}`);
       }
       showSuccessToast(t('managerHome.sessionDuplicated'));
@@ -918,11 +909,15 @@ export default function ManagerHome({
       }
 
       if (!response.ok) {
+        if (notifyPlanLimit(payload)) {
+          // Une seule modale à la fois : le formulaire se ferme, la modale d'upgrade s'ouvre.
+          setMemberFormStatus('');
+          setShowParticipantForm(false);
+          return;
+        }
         throw new Error(
-          formatPaywallMessage(
-            payload,
-            t(editingMemberId ? 'managerHome.participantUpdateFailedStatus' : 'managerHome.participantCreationFailedStatus', { status: response.status })
-          )
+          String(payload?.error || '').trim()
+            || t(editingMemberId ? 'managerHome.participantUpdateFailedStatus' : 'managerHome.participantCreationFailedStatus', { status: response.status })
         );
       }
 
@@ -1052,7 +1047,8 @@ export default function ManagerHome({
           <div className="home-hero-grid">
             <div className="home-hero-copy">
               <p className="eyebrow">{t('managerHome.managerSpace')}</p>
-              <h1 className="home-hero-greeting">{t('managerHome.helloUserlabel', { userLabel })}</h1>
+              {/* Dans la démo publique, la page a déjà son H1 : le tableau de bord n'en ajoute pas un second. */}
+              <GreetingHeading className="home-hero-greeting">{t('managerHome.helloUserlabel', { userLabel })}</GreetingHeading>
               <p>{t('managerHome.planLaunchAndAnalyzeYourGamified')}</p>
               <div className="hero-actions home-hero-actions">
                 {guard.user?.role === 'admin' && (
@@ -1198,7 +1194,22 @@ export default function ManagerHome({
                       </small>
                     ) : null}
                   </span>
-                  <span aria-hidden="true">{showSessionPeriod ? '−' : '+'}</span>
+                  <svg
+                    className="home-sessions-period-chevron"
+                    data-open={showSessionPeriod ? 'true' : 'false'}
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
                 </button>
               </div>
             </div>
@@ -1230,7 +1241,11 @@ export default function ManagerHome({
             </div>
             <div className="home-sessions-controls-head">
               <p className="session-meta home-sessions-meta">
-                {t('managerHome.showingLengthSessionSOutOf', { length: sessions.length, total: Number(sessionsPagination.total || 0) })}
+                {t('managerHome.showingLengthSessionSOutOf', {
+                  length: sessions.length,
+                  count: Math.max(Number(sessionsPagination.total || 0), sessions.length),
+                  total: Math.max(Number(sessionsPagination.total || 0), sessions.length),
+                })}
               </p>
               {hasActiveSessionFilters ? (
                 <button type="button" className="home-sessions-clear" onClick={clearSessionFilters}>

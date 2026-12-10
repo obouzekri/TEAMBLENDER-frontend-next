@@ -68,7 +68,7 @@ function parseRemoteImageHosts(rawValue) {
 }
 
 function normalizePosthogHost(rawValue) {
-  const fallback = 'https://eu.i.posthog.com';
+  const fallback = 'https://us.i.posthog.com';
   const normalized = String(rawValue || '').trim().replace(/\/+$/, '');
   if (!normalized) return fallback;
   return normalized;
@@ -81,7 +81,7 @@ function getPosthogIngestDestinations(rawHost) {
   try {
     parsedHost = new URL(normalizedHost);
   } catch {
-    parsedHost = new URL('https://eu.i.posthog.com');
+    parsedHost = new URL('https://us.i.posthog.com');
   }
 
   const host = parsedHost.hostname.toLowerCase();
@@ -145,6 +145,16 @@ const nextConfig = {
   experimental: {
     optimizePackageImports: ['lucide-react'],
   },
+  // "/register" is the usual sign-up URL; the page lives at /signup.
+  async redirects() {
+    return [
+      { source: '/register', destination: '/signup', permanent: false },
+      { source: '/:locale(fr|en|ar)/register', destination: '/:locale/signup', permanent: false },
+      // Une seule URL pour la politique de confidentialité (le pied de page utilise /confidentialite).
+      { source: '/politique-confidentialite', destination: '/confidentialite', permanent: true },
+      { source: '/:locale(fr|en|ar)/politique-confidentialite', destination: '/:locale/confidentialite', permanent: true },
+    ];
+  },
   async headers() {
     return [
       {
@@ -172,6 +182,15 @@ const nextConfig = {
       {
         source: '/socket.io/:path*',
         destination: `${rewriteBackendOrigin}/socket.io/:path*`,
+      },
+      // Plausible (mesure d'audience sans cookie), servi depuis notre domaine.
+      {
+        source: '/pa/script.js',
+        destination: 'https://plausible.io/js/script.exclusions.js',
+      },
+      {
+        source: '/pa/api/event',
+        destination: 'https://plausible.io/api/event',
       },
       {
         source: '/ingest/static/:path*',
