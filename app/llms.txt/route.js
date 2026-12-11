@@ -52,7 +52,7 @@ export function GET() {
     }
     sections.push('');
   }
-  sections.push(`## Discovery`, '', `- [Sitemap](${origin}/sitemap.xml)`, `- [Robots](${origin}/robots.txt)`, '');
+  sections.push(`## Discovery`, '', `- [Full text of guides and challenges](${origin}/llms-full.txt)`, `- [Sitemap](${origin}/sitemap.xml)`, `- [Robots](${origin}/robots.txt)`, '');
   return new Response(sections.join('\n'), {
     headers: { 'Content-Type': 'text/plain; charset=utf-8', 'X-Robots-Tag': 'noindex' },
   });

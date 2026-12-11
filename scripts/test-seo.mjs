@@ -21,6 +21,12 @@ try {
     'PerplexityBot',
     'Google-Extended',
     'CCBot',
+    'Perplexity-User',
+    'Applebot-Extended',
+    'DuckAssistBot',
+    'Amazonbot',
+    'meta-externalagent',
+    'MistralAI-User',
   ]);
   for (const rule of productionRobotsRules) {
     assert.equal(rule.allow, '/');
@@ -215,6 +221,12 @@ try {
     'PerplexityBot',
     'Google-Extended',
     'CCBot',
+    'Perplexity-User',
+    'Applebot-Extended',
+    'DuckAssistBot',
+    'Amazonbot',
+    'meta-externalagent',
+    'MistralAI-User',
   ]);
   for (const rule of previewRobotsRules) {
     assert.equal(rule.allow, undefined);
@@ -306,6 +318,15 @@ if (process.argv.includes('--http')) {
       }
     }
     assert.match(text, /## Key facts/);
+    assert.match(text, /llms-full\.txt/);
+    const full = await context.request.get(`${baseUrl}/llms-full.txt`);
+    assert.equal(full.status(), 200);
+    const fullText = await full.text();
+    for (const challenge of getCatalogChallenges('en')) assert.ok(fullText.includes(challenge.name), `Missing llms-full challenge: ${challenge.name}`);
+    for (const locale of getPublicSeoLocales()) {
+      for (const { title } of getTeamBuildingGuidesForLocale(locale)) assert.ok(fullText.includes(`### ${title}`), `Missing llms-full guide: ${locale} ${title}`);
+    }
+    assert.doesNotMatch(fullText, /undefined/);
     assert.match(text, /€39\/month/);
     for (const locale of SUPPORTED_LOCALES) {
       const image = await context.request.get(`${baseUrl}/social-preview/${locale}.png`);
