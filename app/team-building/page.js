@@ -1,8 +1,8 @@
 import TeamBuildingGuide from '@/components/TeamBuildingGuide';
 import { getSeoRequest } from '@/lib/seoRequest';
-import { TEAM_BUILDING_CONTENT } from '@/lib/teamBuildingContent';
+import { getTeamBuildingHub } from '@/lib/teamBuildingGuides';
 
 export default async function TeamBuildingPage() {
   const { locale } = await getSeoRequest();
-  return <TeamBuildingGuide content={TEAM_BUILDING_CONTENT[locale]} locale={locale} pathname="/team-building" />;
+  return <TeamBuildingGuide content={getTeamBuildingHub(locale)} locale={locale} pathname="/team-building" />;
 }
