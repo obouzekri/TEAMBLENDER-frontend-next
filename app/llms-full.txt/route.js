@@ -10,12 +10,29 @@ import { CONTACT_EMAIL } from '@/lib/structuredData';
 // Mêmes sources que les pages : aucune information propre à ce fichier. Prix et limites : voir la page Tarifs.
 export const dynamic = 'force-static';
 
-function guideSection(guide, url) {
+// Guide long : réponse directe puis sections (paragraphes, liste, paragraphes après la liste).
+function longGuideBody(guide) {
+  return guide.sections.flatMap((section) => [
+    `#### ${section.title}`, '',
+    ...(section.paragraphs || []).flatMap((text) => [text, '']),
+    ...(section.items || []).map(({ title, text }, index) => `${section.ordered ? `${index + 1}.` : '-'} **${title}**: ${text}`),
+    ...(section.items?.length ? [''] : []),
+    ...(section.after || []).flatMap((text) => [text, '']),
+  ]);
+}
+
+function shortGuideBody(guide) {
   return [
-    `### ${guide.title}`, `Source: ${url}`, '', guide.intro, '',
     `#### ${guide.formatsTitle}`, '', guide.formats, '',
     `#### ${guide.stepsTitle}`, '', ...guide.steps.map(({ title, text }, index) => `${index + 1}. **${title}**: ${text}`), '',
     `#### ${guide.examplesTitle}`, '', guide.examples, '',
+  ];
+}
+
+function guideSection(guide, url) {
+  return [
+    `### ${guide.title}`, `Source: ${url}`, '', guide.answer, '',
+    ...(guide.sections ? longGuideBody(guide) : shortGuideBody(guide)),
     `#### ${guide.faqTitle}`, '', ...guide.faq.flatMap(({ question, answer }) => [`**${question}**`, answer, '']),
   ];
 }
