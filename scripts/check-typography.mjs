@@ -18,6 +18,16 @@ const STANDALONE_FILES = new Set([
 const FONT_DECLARATION = /(?:font-family\s*:|fontFamily\s*[:=])\s*(\{?\s*['"`]?)([^;}\n]*)/g;
 const HARDCODED_FONT = /\b(Inter|Roboto)\b/;
 const ALLOWED_VALUE = /^(?:\{\s*)?['"`]?\s*(?:var\(--font-|inherit\b|monospace\b|ui-monospace\b)/;
+// A local alias (`font-family: var(--hm-display)`) is allowed when every definition of it in the same file
+// is itself built from the tokens (e.g. `--hm-display: var(--font-arabic), var(--font-display);`).
+const LOCAL_ALIAS = /^['"`]?\s*var\((--[\w-]+)\)\s*['"`]?$/;
+const CUSTOM_PROPERTY = /(--[\w-]+)\s*:\s*([^;}\n]+)/g;
+
+function isAllowedValue(value, aliases) {
+  if (ALLOWED_VALUE.test(value)) return true;
+  const definitions = aliases.get(value.match(LOCAL_ALIAS)?.[1]);
+  return Boolean(definitions?.length) && definitions.every((definition) => ALLOWED_VALUE.test(definition));
+}
 
 function walk(dir, files = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -34,13 +44,18 @@ for (const dir of SCAN_DIRS) {
   for (const file of walk(path.join(root, dir))) {
     const relative = path.relative(root, file).split(path.sep).join('/');
     if (relative === TOKEN_FILE || STANDALONE_FILES.has(relative)) continue;
-    const lines = fs.readFileSync(file, 'utf8').split('\n');
+    const source = fs.readFileSync(file, 'utf8');
+    const aliases = new Map();
+    for (const [, name, definition] of source.matchAll(CUSTOM_PROPERTY)) {
+      aliases.set(name, [...(aliases.get(name) || []), definition.trim()]);
+    }
+    const lines = source.split('\n');
     lines.forEach((line, index) => {
       for (const match of line.matchAll(FONT_DECLARATION)) {
         const value = `${match[1]}${match[2]}`.trim();
         if (HARDCODED_FONT.test(value)) {
           problems.push(`${relative}:${index + 1}: hardcoded font (${value}). Use var(--font-ui) or var(--font-display).`);
-        } else if (!ALLOWED_VALUE.test(value)) {
+        } else if (!isAllowedValue(value, aliases)) {
           problems.push(`${relative}:${index + 1}: font family outside the tokens (${value}).`);
         }
       }

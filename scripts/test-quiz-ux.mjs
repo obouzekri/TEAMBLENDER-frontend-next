@@ -189,6 +189,27 @@ try {
       }
     }
   }
+  // Lobby with a single connected participant: the facilitator cannot start and sees why, in their language.
+  for (const locale of ['fr', 'en']) {
+    const dictionary = locale === 'fr' ? fr : en;
+    const fixture = await createRealtimeFixture(browser, {
+      baseUrl, locale, role: 'manager', engineKey,
+      state: { quiz: { ...baseQuiz, phase: 'lobby', current_question: null, connected_count: 1 }, config: {} },
+    });
+    try {
+      const page = await fixture.context.newPage();
+      const errors = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      await page.goto(`${baseUrl}/${locale}/challenges/${engineKey}?sessionId=42`);
+      await dismissCookieBanner(page);
+      await page.getByText(dictionary.challengeCommon.notEnoughParticipants, { exact: true }).waitFor();
+      const otherLocale = (locale === 'fr' ? en : fr).challengeCommon.notEnoughParticipants;
+      assert.equal(await page.getByText(otherLocale).count(), 0, `${locale}: start notice in the wrong language`);
+      assert.deepEqual(errors, []);
+    } finally {
+      await fixture.close();
+    }
+  }
   console.log('TEST_QUIZ_UX_OK');
 } finally {
   await browser.close();
