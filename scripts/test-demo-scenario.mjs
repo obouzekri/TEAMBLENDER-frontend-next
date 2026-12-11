@@ -478,15 +478,19 @@ assert.equal(createDemoScenario(DEMO_PLAY_ENGINE_KEY, { players: roomPlayers }).
 const backendEngines = path.resolve(root, '..', 'backend', 'src', 'challenges', 'engines');
 if (fs.existsSync(backendEngines)) {
   const lines = (file) => fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n').split('\n');
+  // Demo-only difference of labyLogic.mjs: randomness comes from the seeded `deps.random` instead of Math.random.
+  const seededRandom = (line) => line
+    .replace('const { stopTimer, buildSummary } = deps;', 'const { stopTimer, buildSummary, random = Math.random } = deps;')
+    .replaceAll('Math.random()', 'random()');
   const copies = [
     ['vrai_ou_mensonge_v1/game-logic.js', 'vomGameLogic.mjs'],
     ['labyrinthe_live_v1/maze-solvability.js', 'labyMazeSolvability.mjs'],
     ['pixel_architect_v1/server-runtime.js', 'pixelLogic.mjs'],
-    ['labyrinthe_live_v1/server-runtime.js', 'labyLogic.mjs'],
+    ['labyrinthe_live_v1/server-runtime.js', 'labyLogic.mjs', seededRandom],
   ];
-  for (const [backendFile, copy] of copies) {
+  for (const [backendFile, copy, adapt = (line) => line] of copies) {
     const copied = new Set(lines(path.join(root, 'lib', 'demo', 'challenges', copy)));
-    const backendLines = lines(path.join(backendEngines, backendFile));
+    const backendLines = lines(path.join(backendEngines, backendFile)).map(adapt);
     // The export list differs by design (module syntax, extra exports).
     const missing = backendLines.slice(0, backendLines.findIndex((line) => line.startsWith('module.exports')))
       .filter((line) => line.trim() && !/'use strict'|require\(|module\.exports|^} = |^const \{$/.test(line) && !copied.has(line));

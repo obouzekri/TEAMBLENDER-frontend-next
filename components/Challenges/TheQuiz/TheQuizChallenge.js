@@ -513,7 +513,7 @@ export default function TheQuizChallenge({ runtimePayload, socket, context, onCh
                 footnote={rules.footnote}
                 onStart={isFacilitator ? () => handleHostAction('quiz.session.start') : null}
                 startDisabled={!canStartQuiz}
-                startStatusText={isFacilitator && !canStartQuiz ? 'At least 2 participants must be connected to start the challenge.' : ''}
+                startStatusText={isFacilitator && !canStartQuiz ? t('challengeCommon.notEnoughParticipants') : ''}
               />
             ) : (
               <div className={`${styles.phaseTransitionCard} ${isPhaseFading ? styles.phaseTransitionCardExit : styles.phaseTransitionCardEnter}`}>

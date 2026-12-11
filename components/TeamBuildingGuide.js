@@ -6,6 +6,32 @@ import { withLocalePath } from '@/lib/i18n/routing';
 import { getTeamBuildingGuidesForLocale } from '@/lib/teamBuildingGuides';
 import styles from '@/app/team-building/page.module.css';
 import { translate } from '@/lib/i18n';
+import { getChallengeCatalogPathByKey } from '@/lib/challengeCatalog';
+
+// Section d'un guide long : paragraphes, puis liste éventuelle (un élément peut renvoyer vers la fiche d'un défi).
+function GuideSection({ section, locale }) {
+  const List = section.ordered ? 'ol' : 'ul';
+  return (
+    <section>
+      <h2>{section.title}</h2>
+      {(section.paragraphs || []).map((text) => <p key={text}>{text}</p>)}
+      {section.items?.length > 0 && (
+        <List>
+          {section.items.map(({ title, text, challenge }) => {
+            const path = challenge && getChallengeCatalogPathByKey(challenge);
+            return (
+              <li key={title}>
+                <h3>{path ? <Link href={withLocalePath(locale, path)}>{title}</Link> : title}</h3>
+                <p>{text}</p>
+              </li>
+            );
+          })}
+        </List>
+      )}
+      {(section.after || []).map((text) => <p key={text}>{text}</p>)}
+    </section>
+  );
+}
 
 export default function TeamBuildingGuide({ content, locale, pathname }) {
   const url = getLanguageAlternates(pathname)[locale];
@@ -23,9 +49,7 @@ export default function TeamBuildingGuide({ content, locale, pathname }) {
   };
   const relatedGuides = [
     { path: '/team-building', title: content.guide },
-    ...getTeamBuildingGuidesForLocale(locale).map((guide) => ({
-      path: `/team-building/${guide.slug}`, title: guide[locale].title,
-    })),
+    ...getTeamBuildingGuidesForLocale(locale).map(({ slug, title }) => ({ path: `/team-building/${slug}`, title })),
   ].filter(({ path }) => path !== pathname);
 
   return (
@@ -45,24 +69,30 @@ export default function TeamBuildingGuide({ content, locale, pathname }) {
           <header>
             <p className="eyebrow">TeamBlender</p>
             <h1>{content.title}</h1>
-            <p>{content.intro}</p>
+            <p className={content.sections ? styles.answer : undefined}>{content.answer}</p>
           </header>
-          <section>
-            <h2>{content.formatsTitle}</h2>
-            <p>{content.formats}</p>
-          </section>
-          <section>
-            <h2>{content.stepsTitle}</h2>
-            <ol>
-              {content.steps.map(({ title, text }) => (
-                <li key={title}><h3>{title}</h3><p>{text}</p></li>
-              ))}
-            </ol>
-          </section>
-          <section>
-            <h2>{content.examplesTitle}</h2>
-            <p>{content.examples}</p>
-          </section>
+          {content.sections ? content.sections.map((section) => (
+            <GuideSection key={section.title} section={section} locale={locale} />
+          )) : (
+            <>
+              <section>
+                <h2>{content.formatsTitle}</h2>
+                <p>{content.formats}</p>
+              </section>
+              <section>
+                <h2>{content.stepsTitle}</h2>
+                <ol>
+                  {content.steps.map(({ title, text }) => (
+                    <li key={title}><h3>{title}</h3><p>{text}</p></li>
+                  ))}
+                </ol>
+              </section>
+              <section>
+                <h2>{content.examplesTitle}</h2>
+                <p>{content.examples}</p>
+              </section>
+            </>
+          )}
           <section aria-labelledby="team-building-faq">
             <h2 id="team-building-faq">{content.faqTitle}</h2>
             {content.faq.map(({ question, answer }) => (
