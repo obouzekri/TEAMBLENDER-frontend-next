@@ -7,7 +7,11 @@ import Footer from '@/components/Footer';
 import { getApiUrl } from '@/lib/config';
 import useI18n from '@/lib/i18n/useI18n';
 import { getPricingPlansFallback } from '@/lib/pricingFallbackPlans';
-import { getPricingPlanContent, getPricingPlanPriceLabel } from '@/lib/pricing-plan-content';
+import {
+  getPricingPlanAnnualMonthlyLabel,
+  getPricingPlanContent,
+  getPricingPlanPriceLabel,
+} from '@/lib/pricing-plan-content';
 
 // Trial starts self-service; paid plans are activated by the team after a request.
 function getPlanCtaHref(plan) {
@@ -32,6 +36,7 @@ function buildPricingCards(plans, selectedBilling, locale) {
       ...plan,
       content,
       priceLabel: getPricingPlanPriceLabel(plan, content, selectedBilling, locale),
+      annualMonthlyLabel: getPricingPlanAnnualMonthlyLabel(plan, content, locale),
       isFeatured: Boolean(plan.highlighted),
     };
   });
@@ -205,6 +210,7 @@ export default function PricingPageClient({ initialPlans = [] }) {
               // Trial and Enterprise have one price line: their secondary label is always shown.
               const showSecondary = Boolean(content.price_secondary_label)
                 && (selectedBilling === 'annual' || !content.price_monthly_label);
+              const showAnnualHint = selectedBilling !== 'annual' && Boolean(plan.annualMonthlyLabel);
 
               return (
               <article key={String(plan.id)} className={`feature-card pricing-card flex h-full flex-col${plan.isFeatured ? ' pricing-card-featured' : ''}`}>
@@ -226,6 +232,11 @@ export default function PricingPageClient({ initialPlans = [] }) {
                   </h2>
                   {showSecondary ? (
                     <p className="pricing-original" style={getDarkModeTextStyle()}>{content.price_secondary_label}</p>
+                  ) : null}
+                  {showAnnualHint ? (
+                    <p className="pricing-original" style={getDarkModeTextStyle()}>
+                      {t('pricingPage.orAnnualPrice', { price: plan.annualMonthlyLabel })}
+                    </p>
                   ) : null}
                 </div>
                 {content.description ? <p className="pricing-description" style={getDarkModeTextStyle()}>{content.description}</p> : null}

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { getPricingPlansFallback } from '../lib/pricingFallbackPlans.js';
 import {
+  getPricingPlanAnnualMonthlyLabel,
   getPricingPlanContent,
   getPricingPlanPriceLabel,
   getReadablePlanFeatures,
@@ -78,5 +79,17 @@ assert.deepEqual(buildLocalizedContentFromDraft(draft), {
 });
 assert.deepEqual(buildLocalizedContentFromDraft({ localized: {}, localized_original: {} }), {});
 assert.deepEqual(localizedContentToDraft(null), { localized: {}, localized_original: {} });
+
+// Annual hint shown under the monthly price: only for plans with an annual discount.
+{
+  const [trial, essential, organisation] = getPricingPlansFallback();
+  const label = (plan, locale) => getPricingPlanAnnualMonthlyLabel(plan, getPricingPlanContent(plan, locale), locale);
+  assert.equal(label(trial, 'fr'), null);
+  assert.equal(label(organisation, 'fr'), null);
+  assert.equal(label(essential, 'fr'), '29 €/mois');
+  assert.equal(label(essential, 'en'), '€29/month');
+  const computed = { annual_discount_percentage: 25, annual_price_cents: 34800, currency: 'EUR' };
+  assert.match(label(computed, 'fr'), /^29\s€$/);
+}
 
 console.log('PASS pricing plan content');
