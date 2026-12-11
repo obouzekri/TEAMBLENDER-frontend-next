@@ -434,20 +434,26 @@ npm run check:typography
   - `/fr/team-building/a-distance`, `/en/team-building/remote`
   - `/fr/team-building/hybride`, `/en/team-building/hybrid`
   - `/fr/team-building/onboarding`, `/en/team-building/onboarding`
+  - `/fr/team-building/idees-a-distance`, `/en/team-building/remote-ideas`
+  - `/fr/team-building/brise-glace-reunion`, `/en/team-building/meeting-icebreakers`
+  - `/fr/team-building/gratuit`, `/en/team-building/free`
+  - `/fr/team-building/seminaire`, `/en/team-building/company-offsite`
+  - `/fr/team-building/moment-court`, `/en/team-building/short-session`
   - catalogue des défis : `/fr/defis`, `/en/team-challenges`, puis une page par défi (`/fr/defis/<slug>`, `/en/team-challenges/<slug>`)
 - Les espaces prives (manager, participant, admin, session live, resume, etc.) sont non indexables via metadonnees et robots.
 - Les URL publiques sans prefixe de langue redirigent en 308 vers leur URL francaise canonique (`/fr/...`); les variantes `/en/...` restent servies comme pages indexables distinctes.
 - Certaines URL sont traduites (`LOCALIZED_PATHS` dans `lib/i18n/routing.js`) : le code utilise le chemin interne (`/team-building/a-distance`) et `withLocalePath` produit l'URL de la langue (`/en/team-building/remote`). L'ancienne URL anglaise redirige en 308 vers la nouvelle (`proxy.js`).
 - Catalogue public des défis (`app/defis`, `components/ChallengeCatalog.js`) : la liste et les slugs par langue sont dans `lib/i18n/challengeCatalogPaths.js` ; le nom, l'objectif, le nombre de joueurs et le déroulé viennent de `challengeRules` (mêmes textes que la présentation animateur), le texte éditorial (présentation, compétences, cas d'usage, métadonnées SEO) du dictionnaire `challengeCatalog`. Aucune durée par défi n'est affichée tant qu'elle n'est pas fournie par le moteur. Le hub publie un `ItemList`, chaque défi un `Game` (joueurs min/max) et un fil d'Ariane Accueil > Défis > défi. Liens depuis le menu, le pied de page et la section défis de l'accueil.
 - En environnement preview Vercel, l'indexation est desactivee (`robots.txt` global + sitemap vide).
-- Un endpoint `llms.txt` est expose (`/llms.txt`) pour aider les outils IA a decouvrir les pages publiques et leur contexte. Il donne aussi des faits cles en anglais : fonctionnement, duree des defis, langues, contact, offres (grille de `lib/pricingFallbackPlans.js`) et exemples de defis de l'accueil.
+- Un endpoint `llms.txt` est expose (`/llms.txt`) pour aider les outils IA a decouvrir les pages publiques et leur contexte. Il donne aussi des faits cles en anglais : fonctionnement, duree des defis, langues, contact, offres (grille de `lib/pricingFallbackPlans.js`) et exemples de defis de l'accueil. `/llms-full.txt` en donne le texte integral (guides, defis, FAQ). Les robots IA autorises sont listes dans `lib/seo.js`.
 - Chaque page publique a une image de partage dans sa langue (`/social-preview/<langue>.png`, rendue par `lib/socialPreview.js`) ; `/opengraph-image` reste l'image par defaut des pages privees.
 - Des donnees structurees JSON-LD sont servies:
   - globales (`Organization`, `WebSite`, `SoftwareApplication`, `WebPage`/`ContactPage`, `BreadcrumbList`) dans le layout;
   - specifiques FAQ (`FAQPage`) sur les pages guide Team Building;
   - offres (`Offer`) sur `/pricing`, construites a partir des plans affiches et rattachees au `SoftwareApplication` par son `@id`.
 - Le bloc `Organization` donne l'adresse de contact (`contactPoint`).
+- Guides longs (idees a distance, brise-glace en reunion, team building gratuit, seminaire) : plus de 1 200 mots en FR et EN, texte dans les dictionnaires (zone `teamBuildingGuides`, slugs et URL traduites dans `lib/i18n/teamBuildingGuidePaths.js`). Une reponse directe de 70 mots au plus s'affiche sous le H1 (et sert de description a l'`Article`), puis des sections ; un element qui cite un defi renvoie vers sa fiche du catalogue. Les durees, limites et prix cites doivent rester alignes sur les fiches defis et la page Tarifs.
 - Les guides exposent aussi un `Article` relie a la page, avec titre, langue, auteur organisationnel et sujets (`keywords`) coherents avec le contenu. Aucune date, note ou statistique artificielle n'est ajoutee.
 - Les expressions recherchees (organiser un team building, challenges entre equipes, team building a distance, onboarding) sont reparties selon le sujet de chaque page dans les titres, descriptions et donnees structurees FR/EN. Les questions du guide general apportent des reponses directement consultables.
 - Aucun bloc de texte cache ni bourrage de mots-cles : les sujets JSON-LD ne sont pas affiches comme une liste dans l'interface. La balise `meta keywords`, ignoree par Google, n'est pas utilisee. Ces informations ne garantissent ni classement, ni resultat enrichi, ni citation par une IA.
-- Validation : `npm run test:unit:seo` couvre les metadonnees FR/EN, les sujets, les articles et l'exclusion des pages privees et previews. `npm run test:smoke:seo` (frontend demarre, Chrome disponible, `SMOKE_FRONTEND_URL` facultatif) controle les 14 pages publiques sans JavaScript, la concordance FAQ/HTML, le sitemap, `llms.txt`, les images de partage, la redirection des anciennes URL anglaises, le H1 unique de `/demo`, les offres de `/pricing` et les guides inconnus en 404.
+- Validation : `npm run test:unit:seo` couvre les metadonnees FR/EN, les sujets, les articles et l'exclusion des pages privees et previews. `npm run test:smoke:seo` (frontend demarre, Chrome disponible, `SMOKE_FRONTEND_URL` facultatif) controle les pages publiques sans JavaScript, la concordance FAQ/HTML, le sitemap, `llms.txt`, les images de partage, la redirection des anciennes URL anglaises, le H1 unique de `/demo`, les offres de `/pricing` et les guides inconnus en 404.
