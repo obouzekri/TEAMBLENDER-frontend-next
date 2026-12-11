@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { getPricingPlansFallback } from '../lib/pricingFallbackPlans.js';
 
 const baseUrl = process.env.SMOKE_FRONTEND_URL || 'http://localhost:3100';
 const browser = await chromium.launch({ headless: true, channel: process.env.SMOKE_BROWSER_CHANNEL || 'chrome' });
@@ -19,10 +20,8 @@ try {
         await context.route('**/*', async (route) => {
           const url = new URL(route.request().url());
           if (url.pathname.endsWith('/pricing-plans')) {
-            return route.fulfill({ json: [{
-              id: 1, name: 'Pro', slug: 'pro', billing_cycle: 'monthly',
-              price_mad_cents: 39000, annual_price_mad_cents: 374400,
-            }] });
+            // Same shape as the API: Trial, Essential (annual discount) and Organisation.
+            return route.fulfill({ json: getPricingPlansFallback().map((plan) => ({ ...plan, is_fallback: false })) });
           }
           if (url.pathname.includes('/api/')) return route.fulfill({ json: {} });
           if (url.origin !== new URL(baseUrl).origin) return route.abort();
@@ -33,8 +32,8 @@ try {
         page.on('pageerror', (error) => errors.push(error.message));
         await page.goto(`${baseUrl}/${locale}/pricing`);
         await page.locator('.pricing-controls').waitFor();
-        // Without an IP country the amounts default to euros.
-        await page.waitForFunction(() => /36\s?€|€36/.test(document.querySelector('.pricing-price')?.textContent || ''));
+        const essential = page.locator('.pricing-card').filter({ hasText: locale === 'en' ? 'Essential' : 'Essentiel' });
+        await essential.locator('.pricing-price').waitFor();
         const pricingBackground = await page.locator('.pricing-page').evaluate((element) => {
           const style = getComputedStyle(element);
           return { color: style.backgroundColor, image: style.backgroundImage };
@@ -88,36 +87,24 @@ try {
           }
         }
         const monthly = page.getByRole('button', { name: locale === 'en' ? 'Monthly' : 'Mensuel', exact: true });
-        const annual = page.getByRole('button', { name: locale === 'en' ? 'Yearly -20%' : 'Annuel -20%', exact: true });
-        const currency = page.getByRole('combobox', { name: locale === 'en' ? 'Display currency' : 'Devise affichée', exact: true });
-        assert.equal(await currency.inputValue(), 'EUR');
-        await currency.selectOption('MAD');
+        const annual = page.locator('.pricing-controls .toggle-btn').nth(1);
+        assert.equal(await page.locator('.pricing-card').count(), 3);
+        // Monthly by default: the Essential plan shows its month-to-month price.
+        assert.equal(await monthly.getAttribute('aria-pressed'), 'true');
+        assert.match(await essential.locator('.pricing-price').textContent(), locale === 'en' ? /€39\/month/ : /39 €\/mois/);
+        // The yearly button carries the largest annual discount of the grid.
+        assert.match(await annual.textContent(), locale === 'en' ? /Yearly\s*Save 25\s?%/ : /Annuel\s*Économisez 25\s?%/);
         await annual.click();
         assert.equal(await annual.getAttribute('aria-pressed'), 'true');
         assert.equal(await monthly.getAttribute('aria-pressed'), 'false');
-        assert.match(await page.locator('.pricing-price').textContent(), /3[\s,]744 DH\s*\/(an|year)/);
-        // Crossed-out amount is 12 monthly payments, and the plan keeps its own name.
-        assert.match(await page.locator('.pricing-original').textContent(), /4[\s,]680 DH/);
-        assert.match(await page.locator('.pricing-discount-badge').textContent(), /20\s?%/);
-        assert.equal((await page.locator('.pricing-card .eyebrow').first().textContent()).trim(), 'Pro');
-        await currency.selectOption('EUR');
-        assert.match(await page.locator('.pricing-price').textContent(), locale === 'en' ? /€344/ : /344 €/);
+        assert.match(await essential.locator('.pricing-price').textContent(), locale === 'en' ? /€29\/month/ : /29 €\/mois/);
+        assert.match(await essential.locator('.pricing-original').first().textContent(), locale === 'en' ? /€348\/year/ : /348 €\/an/);
+        // Trial and Organisation have a single price line, whatever the cycle.
+        const organisation = page.locator('.pricing-card').filter({ hasText: 'Organisation' });
+        assert.match(await organisation.locator('.pricing-price').textContent(), locale === 'en' ? /€1,800\/year/ : /1 800 €\/an/);
         await monthly.click();
-        assert.match(await page.locator('.pricing-price').textContent(), locale === 'en' ? /€36\s*\/month/ : /36 €\s*\/mois/);
-        await currency.selectOption('USD');
-        assert.match(await page.locator('.pricing-price').textContent(), locale === 'en' ? /\$39\s*\/month/ : /39 \$\s*\/mois/);
-        await currency.selectOption('MAD');
-        assert.match(await page.locator('.pricing-price').textContent(), /390 DH/);
-        // Visitors from Morocco see dirhams first, visitors from the US see dollars.
-        for (const [country, expected] of [['MA', 'MAD'], ['US', 'USD'], ['FR', 'EUR']]) {
-          const countryPage = await context.newPage();
-          await countryPage.setExtraHTTPHeaders({ 'x-vercel-ip-country': country });
-          await countryPage.goto(`${baseUrl}/${locale}/pricing`);
-          const countryCurrency = countryPage.locator('#pricing-currency');
-          await countryCurrency.waitFor();
-          assert.equal(await countryCurrency.inputValue(), expected, `${country}: initial currency`);
-          await countryPage.close();
-        }
+        assert.match(await essential.locator('.pricing-price').textContent(), locale === 'en' ? /€39\/month/ : /39 €\/mois/);
+        assert.match(await organisation.locator('.pricing-price').textContent(), locale === 'en' ? /€1,800\/year/ : /1 800 €\/an/);
         assert.deepEqual(errors, []);
         console.log(`PASS pricing controls: ${locale}/${theme}`);
       } finally {
