@@ -83,9 +83,11 @@ try {
         await page.getByText(quizText.answerSentAndLocked, { exact: true }).waitFor();
         await page.locator('[class*="answerRosterChipDone"]').filter({ hasText: 'Fixture Player' }).waitFor();
 
-        const questionTwo = { ...question, id: 'q2', question: 'Fixture question two' };
+        // Question de la manche « notre entreprise » : badge dédié à la place du thème.
+        const questionTwo = { ...question, id: 'q2', question: 'Fixture question two', round: 'company', category: null };
         fixture.broadcast('quiz.state', { quiz: { ...baseQuiz, current_question: questionTwo } });
         await page.getByRole('heading', { name: questionTwo.question, exact: true }).waitFor();
+        await page.locator('[class*="companyBadge"]').filter({ hasText: quizText.companyRound }).waitFor();
         assert.equal(await page.locator('[role="radio"][aria-checked="true"]').count(), 0);
 
         // Révélation sans réponse : pas de bonne réponse inventée.

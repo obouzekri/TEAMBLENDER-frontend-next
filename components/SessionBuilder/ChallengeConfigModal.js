@@ -10,6 +10,8 @@ import useI18n from '@/lib/i18n/useI18n';
 import useBodyScrollLock from '@/lib/useBodyScrollLock';
 import { pickLocalized } from '@/lib/i18n';
 import { LAB_PROBLEM_CATALOG, LAB_DEFAULT_PROBLEM_IDS, LAB_MIN_PROBLEM_COUNT, normalizeLabProblemIds } from '@/lib/challenges/labInnovationRules';
+import QuizConfigFields from './QuizConfigFields';
+import { COMPANY_ROUND_MIN, QUIZ_DEFAULT_SECONDS, normalizeCompanyRoundForSave, quizConfigError } from '@/lib/session-builder/quizCompanyRound.mjs';
 
 function ResilientPreviewImage({ src, alt }) {
   const candidates = useMemo(() => buildBackendAssetCandidates(src), [src]);
@@ -425,13 +427,18 @@ function withQuizDefaults(config = {}) {
     : 'medium';
   const preset = presets[presetKey];
   const questionCount = clampInt(config?.question_count, preset.question_count, 3, 24);
-  const questionDurationSeconds = clampInt(config?.question_duration_seconds, 30, 10, 120);
+  const questionDurationSeconds = clampInt(config?.question_duration_seconds, QUIZ_DEFAULT_SECONDS, 10, 120);
+  const categories = Array.isArray(config?.categories)
+    ? [...new Set(config.categories.map((slug) => String(slug || '').trim()).filter(Boolean))]
+    : [];
 
   return {
     ...(config || {}),
     preset: presetKey,
     question_count: questionCount,
     question_duration_seconds: questionDurationSeconds,
+    categories,
+    company_round: normalizeCompanyRoundForSave(config?.company_round),
     estimated_duration_minutes: preset.estimated_duration_minutes,
     timer: {
       ...(config?.timer && typeof config.timer === 'object' ? config.timer : {}),
@@ -660,6 +667,8 @@ export default function ChallengeConfigModal({ challenge, onSave, onClose }) {
     return 4;
   }
 
+  const quizError = kind === 'the_quiz' ? quizConfigError(config) : '';
+
   const handleSave = () => {
     if (kind === 'crossword') {
       if (!selectedCrossword) return;
@@ -692,6 +701,7 @@ export default function ChallengeConfigModal({ challenge, onSave, onClose }) {
       return;
     }
     if (kind === 'the_quiz') {
+      if (quizError) return;
       onSave(withQuizDefaults(config));
       return;
     }
@@ -1103,21 +1113,10 @@ export default function ChallengeConfigModal({ challenge, onSave, onClose }) {
                   onChange={(e) => updateValue('question_count', Number(e.target.value || 9))}
                   className={styles.input}
                 />
+                <span className={styles.helpText}>{t('builder.quiz.questionCountHelp')}</span>
               </div>
 
-              <div className={styles.configField}>
-                <label htmlFor="quizQuestionDuration" className={styles.label}>{t('builder.timePerQuestionSeconds')}</label>
-                <input
-                  id="quizQuestionDuration"
-                  type="number"
-                  min="10"
-                  max="120"
-                  value={numberValue('question_duration_seconds', 30)}
-                  onChange={(e) => updateValue('question_duration_seconds', Number(e.target.value || 30))}
-                  className={styles.input}
-                />
-                <span className={styles.helpText}>{t('builder.maximum2MinutesDefaultValue30')}</span>
-              </div>
+              <QuizConfigFields config={config} updateValue={updateValue} locale={locale} t={t} />
 
               <label className={`${styles.configField} ${styles.checkboxRow}`} htmlFor="quizChatEnabled">
                 <span className={styles.label}>{t('builder.enableChat')}</span>
@@ -1586,10 +1585,11 @@ export default function ChallengeConfigModal({ challenge, onSave, onClose }) {
         </div>
 
         <div className={styles.footer}>
+          {quizError ? <p className={styles.footerError} role="alert">{t(quizError, { min: COMPANY_ROUND_MIN })}</p> : null}
           <button className="btn-secondary" onClick={onClose}>
             {t('builder.cancel')}
           </button>
-          <button className="btn-primary" onClick={handleSave} disabled={kind === 'crossword' && !selectedCrossword}>
+          <button className="btn-primary" onClick={handleSave} disabled={(kind === 'crossword' && !selectedCrossword) || Boolean(quizError)}>
             {t('builder.save')}
           </button>
         </div>

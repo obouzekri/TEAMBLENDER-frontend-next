@@ -15,7 +15,10 @@ function normalizeQuestion(source, locale) {
     id: source?.id || 'question',
     title: String(source?.question || source?.text || translate(locale, 'challengeQuiz.questionPending')),
     options: options.map((value, index) => ({ index, label: String(value || '') })).slice(0, 4),
-    category: String(source?.category || translate(locale, 'challengeQuiz.generalKnowledge')),
+    isCompanyRound: source?.round === 'company',
+    category: source?.round === 'company'
+      ? translate(locale, 'challengeQuiz.companyRound')
+      : String(source?.category || translate(locale, 'challengeQuiz.generalKnowledge')),
     correctAnswer: normalizeQuizAnswerIndex(source?.correctAnswer, options.length),
   };
 }
@@ -140,7 +143,7 @@ export function QuizQuestionScreen({
     <section className={styles.screenCard}>
       <div className={styles.questionMetaRow}>
         {total > 0 ? <span className={styles.questionProgress}>{translate(locale, 'challengeQuiz.questionProgress', { current, total })}</span> : null}
-        <span className={styles.phaseBadge}>{question.category}</span>
+        <span className={`${styles.phaseBadge} ${question.isCompanyRound ? styles.companyBadge : ''}`} dir="auto">{question.category}</span>
       </div>
       <h2 className={`${styles.screenTitle} ${styles.questionTitle}`} dir="auto">{question.title}</h2>
 
@@ -276,7 +279,7 @@ export function QuizQuestionResultScreen({
     <section className={styles.screenCard}>
       <div className={styles.questionMetaRow}>
         {reasonKey ? <span className={styles.questionProgress}>{translate(locale, reasonKey)}</span> : null}
-        <span className={styles.phaseBadge}>{question.category}</span>
+        <span className={`${styles.phaseBadge} ${question.isCompanyRound ? styles.companyBadge : ''}`} dir="auto">{question.category}</span>
       </div>
       <h2 className={`${styles.screenTitle} ${styles.questionTitle}`} dir="auto">{question.title}</h2>
 

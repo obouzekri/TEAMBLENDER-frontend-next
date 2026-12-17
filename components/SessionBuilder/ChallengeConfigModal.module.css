@@ -366,6 +366,17 @@
   flex-wrap: wrap;
 }
 
+.footerError {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--color-danger, #dc2626);
+}
+
+:global(html[data-theme='dark']) .footerError {
+  color: #fca5a5;
+}
+
 .input:focus-visible,
 .closeBtn:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--accent) 42%, transparent);
