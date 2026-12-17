@@ -5,29 +5,32 @@ import ChallengeDebriefHeading from '../ChallengeDebriefHeading';
 import ScoreBars from '../ScoreBars';
 import { getQuizOptions, getQuizRankingStatus, normalizeQuizAnswerIndex } from '@/lib/challenges/quiz-utils';
 import { translate } from '@/lib/i18n';
+import { formatNumber } from '@/lib/i18n/format';
 
-function normalizeQuestion(quiz, locale) {
-  const source = quiz?.current_question || {};
+const ANSWER_KEYS = ['A', 'B', 'C', 'D'];
+
+function normalizeQuestion(source, locale) {
   const options = getQuizOptions(source);
-
   return {
     id: source?.id || 'question',
     title: String(source?.question || source?.text || translate(locale, 'challengeQuiz.questionPending')),
-    options: options.map((value, index) => ({
-      index,
-      label: String(value || ''),
-    })).slice(0, 4),
+    options: options.map((value, index) => ({ index, label: String(value || '') })).slice(0, 4),
     category: String(source?.category || translate(locale, 'challengeQuiz.generalKnowledge')),
-    difficulty: String(source?.difficulty || translate(locale, 'challengeQuiz.medium')),
     correctAnswer: normalizeQuizAnswerIndex(source?.correctAnswer, options.length),
   };
 }
 
-function formatRelativeMs(value) {
-  const millis = Number(value || 0);
-  if (!Number.isFinite(millis) || millis <= 0) return '-';
-  if (millis < 1000) return `${millis} ms`;
-  return `${Math.round((millis / 1000) * 10) / 10}s`;
+function formatSeconds(locale, millis) {
+  const value = Number(millis || 0);
+  if (!Number.isFinite(value) || value <= 0) return '';
+  return translate(locale, 'challengeQuiz.answerTime', {
+    seconds: formatNumber(Math.round(value / 100) / 10, locale, { maximumFractionDigits: 1 }),
+  });
+}
+
+function formatPoints(locale, score) {
+  const count = Number(score || 0);
+  return translate(locale, 'challengeQuiz.points', { count });
 }
 
 function getRankMedal(rank) {
@@ -35,151 +38,6 @@ function getRankMedal(rank) {
   if (rank === 2) return '🥈';
   if (rank === 3) return '🥉';
   return null;
-}
-
-function renderLeaderboardRows({ rows, rankMovementByParticipantId = {}, showMedals = true }) {
-  return rows.map((entry, index) => {
-    const movement = String(rankMovementByParticipantId[String(entry.participant_id)] || 'same');
-    const medal = showMedals ? getRankMedal(Number(entry.rank)) : null;
-
-    return (
-      <article
-        key={entry.participant_id}
-        className={`${styles.leaderboardCard}${index < 3 ? ` ${styles.leaderboardCardTop}` : ''}${movement === 'up' ? ` ${styles.rankUp}` : ''}${movement === 'down' ? ` ${styles.rankDown}` : ''}`}
-      >
-        <div className={styles.leaderboardIdentity}>
-          <span className={styles.rankPill}>{medal || `#${entry.rank}`}</span>
-          <span className={styles.leaderboardLine}>{entry.display_name}</span>
-        </div>
-        <span className={styles.leaderboardScore}>{entry.score} pts</span>
-      </article>
-    );
-  });
-}
-
-export function QuizQuestionScreen({
-  locale,
-  isFacilitator = false,
-  quiz,
-  selectedAnswerIndex,
-  onSelectAnswer,
-  isAnswerLocked,
-  isAnswerPending = false,
-  isConnected = true,
-  remainingSeconds,
-  totalSeconds,
-  participantsAnsweredCount,
-  participantsTotal,
-  onSubmitAnswer,
-}) {
-  const question = normalizeQuestion(quiz, locale);
-  const optionCount = question.options.length;
-  const selectedIndex = normalizeQuizAnswerIndex(selectedAnswerIndex, optionCount);
-  const hasSelectedAnswer = selectedIndex !== null;
-
-  function onAnswerKeyDown(event, answerIndex) {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      onSelectAnswer(answerIndex);
-      return;
-    }
-
-    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
-      event.preventDefault();
-      const currentIndex = selectedIndex ?? answerIndex;
-      onSelectAnswer((currentIndex + 1) % Math.max(optionCount, 1));
-      return;
-    }
-
-    if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
-      event.preventDefault();
-      const currentIndex = selectedIndex ?? answerIndex;
-      onSelectAnswer((currentIndex + Math.max(optionCount, 1) - 1) % Math.max(optionCount, 1));
-    }
-  }
-
-  return (
-    <section className={styles.screenCard}>
-      <div className={styles.screenHeader}>
-        <div className={styles.questionHeadline}>
-          <h2 className={styles.screenTitle}>{question.title}</h2>
-        </div>
-        <span className={styles.phaseBadge}>{question.category}</span>
-      </div>
-
-      {isFacilitator ? (
-        <p className={styles.facilitatorNotice} role="status">
-          {translate(locale, 'challengeQuiz.onlyParticipantsCanAnswer')}
-        </p>
-      ) : <div className={styles.questionPromptPanel} aria-live="polite">
-        <p className={styles.questionPromptState}>{isAnswerLocked
-          ? translate(locale, 'challengeQuiz.answerSentAndLocked')
-          : !isConnected
-            ? translate(locale, 'challengeQuiz.connectionUnavailableWaitingToReconnect')
-            : translate(locale, 'challengeQuiz.chooseYourAnswer')}</p>
-      </div>}
-
-      <div className={styles.answerGrid} role={isFacilitator ? 'group' : 'radiogroup'} aria-label={translate(locale, 'challengeQuiz.possibleAnswers')}>
-        {question.options.map((choice) => {
-          if (isFacilitator) {
-            return (
-              <div key={`${question.id}-${choice.index}`} className={`${styles.answerButton} ${styles.answerReadOnly}`}>
-                <span className={styles.answerKey}>{String.fromCharCode(65 + choice.index)}</span>
-                <span>{choice.label}</span>
-              </div>
-            );
-          }
-          const active = selectedIndex === choice.index;
-          const ariaLabel = `${translate(locale, 'challengeQuiz.answer')} ${String.fromCharCode(65 + choice.index)} ${choice.label}`;
-          return (
-            <button
-              key={`${question.id}-${choice.index}`}
-              type="button"
-              className={`${styles.answerButton} ${active ? styles.answerButtonActive : ''} ${isAnswerLocked ? styles.answerButtonLocked : ''}`}
-              onClick={() => onSelectAnswer(choice.index)}
-              onKeyDown={(event) => onAnswerKeyDown(event, choice.index)}
-              disabled={isAnswerLocked || !isConnected}
-              role="radio"
-              aria-checked={active}
-              aria-label={ariaLabel}
-            >
-              <span className={styles.answerKey}>{String.fromCharCode(65 + choice.index)}</span>
-              <span>{choice.label}</span>
-              {active ? <span className={styles.answerSelectedBadge}>{translate(locale, 'challengeQuiz.selected')}</span> : null}
-            </button>
-          );
-        })}
-      </div>
-
-      {!isFacilitator ? <div className={styles.answerSubmitRow}>
-        <button
-          type="button"
-          className={styles.primaryButton}
-          onClick={onSubmitAnswer}
-          disabled={isAnswerLocked || !isConnected || !hasSelectedAnswer}
-        >
-          {isAnswerPending ? translate(locale, 'challengeQuiz.awaitingConfirmation') : isAnswerLocked ? translate(locale, 'challengeQuiz.answerConfirmed') : translate(locale, 'challengeQuiz.submitMyAnswer')}
-        </button>
-      </div> : null}
-    </section>
-  );
-}
-
-export function QuizLeaderboardScreen({ locale, quiz, rankMovementByParticipantId = {} }) {
-  const topRows = (quiz.leaderboard || []).slice(0, 10);
-  const status = quiz.leaderboard_status || getQuizRankingStatus(quiz.leaderboard, quiz.phase);
-
-  return (
-    <section className={styles.rankingCardWrap}>
-      <div className={styles.rankingCardHeader}>
-        <h3 className={`${styles.rankingCardTitle} challenge-section-title`}>{translate(locale, 'challengeQuiz.leaderboard')}</h3>
-        <span className={styles.rankingMeta}>{translate(locale, 'challengeQuiz.liveUpdate')}</span>
-      </div>
-      <div className={styles.leaderboardList}>
-        {status === 'ready' ? renderLeaderboardRows({ rows: topRows, rankMovementByParticipantId }) : <QuizRankingNotice locale={locale} status={status} />}
-      </div>
-    </section>
-  );
 }
 
 function QuizRankingNotice({ locale, status }) {
@@ -191,64 +49,382 @@ function QuizRankingNotice({ locale, status }) {
   return <p className={styles.helperText} role="status">{messages[status]}</p>;
 }
 
-export function QuizQuestionResultScreen({ locale, quiz, mySelectedAnswerIndex = null, isFacilitator = false }) {
-  const result = quiz.latest_question_result || {};
-  const currentQuestion = normalizeQuestion({ current_question: result.question || quiz.current_question }, locale);
-  const answerIndex = normalizeQuizAnswerIndex(result.correct_choice_index, currentQuestion.options.length)
-    ?? currentQuestion.correctAnswer;
-  const answerLabel = Number.isInteger(answerIndex) && currentQuestion.options[answerIndex]
-    ? currentQuestion.options[answerIndex].label
-    : translate(locale, 'challengeQuiz.answerUnavailable');
+function renderLeaderboardRows({ locale, rows, rankMovementByParticipantId = {}, showMedals = true, myParticipantId = '' }) {
+  return rows.map((entry, index) => {
+    const movement = String(rankMovementByParticipantId[String(entry.participant_id)] || 'same');
+    const medal = showMedals ? getRankMedal(Number(entry.rank)) : null;
+    const isMe = myParticipantId && String(entry.participant_id) === String(myParticipantId);
+    return (
+      <article
+        key={entry.participant_id}
+        className={`${styles.leaderboardCard}${index < 3 ? ` ${styles.leaderboardCardTop}` : ''}${movement === 'up' ? ` ${styles.rankUp}` : ''}${movement === 'down' ? ` ${styles.rankDown}` : ''}${isMe ? ` ${styles.leaderboardCardMe}` : ''}`}
+      >
+        <div className={styles.leaderboardIdentity}>
+          <span className={styles.rankPill}>{medal || `#${entry.rank}`}</span>
+          <span className={styles.leaderboardLine}>{entry.display_name}</span>
+        </div>
+        <span className={styles.leaderboardScore}>{formatPoints(locale, entry.score)}</span>
+      </article>
+    );
+  });
+}
 
-  const myAnswerIndex = normalizeQuizAnswerIndex(mySelectedAnswerIndex, currentQuestion.options.length);
-  const hasMyAnswer = myAnswerIndex !== null;
-  const myAnswerIsCorrect = hasMyAnswer && answerIndex !== null && myAnswerIndex === answerIndex;
-  const myAnswerBadgeClass = !hasMyAnswer || answerIndex === null
-    ? styles.myAnswerBadgeNone
-    : myAnswerIsCorrect
-      ? styles.myAnswerBadgeCorrect
-      : styles.myAnswerBadgeIncorrect;
-  const myAnswerBadgeLabel = !hasMyAnswer
-    ? translate(locale, 'challengeQuiz.noAnswerSubmitted')
-    : answerIndex === null
-      ? translate(locale, 'challengeQuiz.yourAnswerWasSubmittedResultUnavailable')
-    : myAnswerIsCorrect
-      ? translate(locale, 'challengeQuiz.yourAnswerWasCorrect')
-      : translate(locale, 'challengeQuiz.yourAnswerWasIncorrect');
-  const explanationText = typeof result.explanation === 'string' ? result.explanation.trim() : '';
-  const shouldShowExplanation = Boolean(explanationText && !explanationText.toLowerCase().includes('zone réservée') && !explanationText.toLowerCase().includes('reserved area'));
+// Liste des prénoms avec ✓ quand la personne a répondu (jamais sa réponse).
+export function QuizAnswerRoster({ locale, participants = [], answeredIds = [], myParticipantId = '' }) {
+  const answered = new Set((answeredIds || []).map(String));
+  const people = (participants || []).filter((item) => item?.participant_id);
+  if (people.length === 0) return null;
+  return (
+    <div className={styles.answerRoster}>
+      <p className={styles.answerRosterTitle}>
+        {translate(locale, 'challengeQuiz.answeredCount', { answered: answered.size, total: people.length, count: answered.size })}
+      </p>
+      <ul className={styles.answerRosterList} aria-label={translate(locale, 'challengeQuiz.rosterTitle')}>
+        {people.map((person) => {
+          const id = String(person.participant_id);
+          const done = answered.has(id);
+          return (
+            <li
+              key={id}
+              className={`${styles.answerRosterChip} ${done ? styles.answerRosterChipDone : ''} ${id === String(myParticipantId) ? styles.answerRosterChipMe : ''}`}
+            >
+              <span aria-hidden="true">{done ? '✓' : '…'}</span>
+              <span>{person.display_name}</span>
+              <span className={styles.srOnly}>{translate(locale, done ? 'challengeQuiz.rosterAnswered' : 'challengeQuiz.rosterThinking')}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+export function QuizQuestionScreen({
+  locale,
+  isFacilitator = false,
+  quiz,
+  selectedAnswerIndex,
+  onAnswer,
+  isAnswerLocked,
+  isAnswerPending = false,
+  isConnected = true,
+  myParticipantId = '',
+  onHostReveal = null,
+}) {
+  const question = normalizeQuestion(quiz?.current_question, locale);
+  const optionCount = question.options.length;
+  const selectedIndex = normalizeQuizAnswerIndex(selectedAnswerIndex, optionCount);
+  const total = Number(quiz?.question_count || 0);
+  const current = Number(quiz?.question_index || 0) + 1;
+
+  // Les flèches déplacent le focus ; Entrée, Espace ou un toucher envoient la réponse.
+  function onAnswerKeyDown(event, answerIndex) {
+    const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1
+      : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const buttons = event.currentTarget.parentElement?.querySelectorAll('button[role="radio"]') || [];
+    const next = buttons[(answerIndex + step + optionCount) % Math.max(optionCount, 1)];
+    next?.focus();
+  }
+
+  const promptText = isAnswerPending
+    ? translate(locale, 'challengeQuiz.answerSending')
+    : isAnswerLocked
+      ? translate(locale, 'challengeQuiz.answerSentAndLocked')
+      : !isConnected
+        ? translate(locale, 'challengeQuiz.connectionUnavailableWaitingToReconnect')
+        : translate(locale, 'challengeQuiz.tapToAnswer');
 
   return (
     <section className={styles.screenCard}>
-      <div className={styles.screenHeader}>
-        <div>
-          <p className={styles.kicker}>{translate(locale, 'challengeQuiz.questionResult')}</p>
-          <h2 className={styles.screenTitle}>{currentQuestion.title}</h2>
-        </div>
+      <div className={styles.questionMetaRow}>
+        {total > 0 ? <span className={styles.questionProgress}>{translate(locale, 'challengeQuiz.questionProgress', { current, total })}</span> : null}
+        <span className={styles.phaseBadge}>{question.category}</span>
+      </div>
+      <h2 className={`${styles.screenTitle} ${styles.questionTitle}`} dir="auto">{question.title}</h2>
+
+      {isFacilitator ? (
+        <p className={styles.facilitatorNotice} role="status">
+          {translate(locale, 'challengeQuiz.onlyParticipantsCanAnswer')}
+        </p>
+      ) : (
+        <p className={styles.questionPromptState} aria-live="polite">{promptText}</p>
+      )}
+
+      <div className={styles.answerGrid} role={isFacilitator ? 'group' : 'radiogroup'} aria-label={translate(locale, 'challengeQuiz.possibleAnswers')}>
+        {question.options.map((choice) => {
+          if (isFacilitator) {
+            return (
+              <div key={`${question.id}-${choice.index}`} className={`${styles.answerButton} ${styles.answerReadOnly}`}>
+                <span className={styles.answerKey}>{ANSWER_KEYS[choice.index]}</span>
+                <span>{choice.label}</span>
+              </div>
+            );
+          }
+          const active = selectedIndex === choice.index;
+          return (
+            <button
+              key={`${question.id}-${choice.index}`}
+              type="button"
+              className={`${styles.answerButton} ${active ? styles.answerButtonActive : ''} ${isAnswerLocked && !active ? styles.answerButtonDimmed : ''}`}
+              onClick={() => onAnswer(choice.index)}
+              onKeyDown={(event) => onAnswerKeyDown(event, choice.index)}
+              disabled={(isAnswerLocked && !active) || !isConnected}
+              aria-disabled={isAnswerLocked}
+              role="radio"
+              aria-checked={active}
+              aria-label={`${translate(locale, 'challengeQuiz.answer')} ${ANSWER_KEYS[choice.index]} ${choice.label}`}
+            >
+              <span className={styles.answerKey}>{ANSWER_KEYS[choice.index]}</span>
+              <span dir="auto">{choice.label}</span>
+            </button>
+          );
+        })}
       </div>
 
-      {!isFacilitator ? (
-        <p className={`${styles.myAnswerBadge} ${myAnswerBadgeClass}`}>{myAnswerBadgeLabel}</p>
-      ) : null}
+      <QuizAnswerRoster
+        locale={locale}
+        participants={quiz?.participants}
+        answeredIds={quiz?.answered_participant_ids}
+        myParticipantId={myParticipantId}
+      />
 
-      <div className={styles.highlightPanel} role="status" aria-live="polite">
-        <div className={styles.answerRevealCard}>
-          <span className={styles.answerRevealLabel}>
-            <span className={styles.answerStatusIcon} aria-hidden="true">✓</span>
-            {translate(locale, 'challengeQuiz.correctAnswer')}
-          </span>
-          <strong className={styles.correctAnswerValue}>
-            {Number.isInteger(answerIndex) ? `${String.fromCharCode(65 + answerIndex)}. ${answerLabel}` : translate(locale, 'challengeQuiz.comingSoon')}
-          </strong>
+      {onHostReveal ? (
+        <div className={styles.hostActionRow}>
+          <button type="button" className={styles.secondaryButton} onClick={onHostReveal}>
+            {translate(locale, 'challengeQuiz.hostRevealNow')}
+          </button>
         </div>
+      ) : null}
+    </section>
+  );
+}
 
-        {shouldShowExplanation ? <p className={styles.highlightExplanation}>{explanationText}</p> : null}
+// Classement compact, toujours visible ; replié sur la ligne du joueur pendant une question.
+export function QuizCompactRanking({ locale, quiz, myParticipantId = '', collapsed = false, rankMovementByParticipantId = {} }) {
+  const rows = Array.isArray(quiz?.leaderboard) ? quiz.leaderboard : [];
+  const status = quiz?.leaderboard_status || getQuizRankingStatus(quiz?.leaderboard, quiz?.phase);
+  const me = rows.find((entry) => String(entry.participant_id) === String(myParticipantId));
+
+  if (collapsed) {
+    return (
+      <section className={`${styles.rankingCardWrap} ${styles.rankingCardCollapsed}`}>
+        <span className={styles.rankingCardTitle}>{translate(locale, 'challengeQuiz.leaderboard')}</span>
+        <span className={styles.rankingMeta}>
+          {me
+            ? `${translate(locale, 'challengeQuiz.myRank', { rank: me.rank })} · ${formatPoints(locale, me.score)}`
+            : rows[0] ? `${getRankMedal(1)} ${rows[0].display_name} · ${formatPoints(locale, rows[0].score)}` : translate(locale, 'challengeQuiz.liveUpdate')}
+        </span>
+      </section>
+    );
+  }
+
+  return (
+    <section className={styles.rankingCardWrap}>
+      <div className={styles.rankingCardHeader}>
+        <h3 className={`${styles.rankingCardTitle} challenge-section-title`}>{translate(locale, 'challengeQuiz.leaderboard')}</h3>
+        <span className={styles.rankingMeta}>{translate(locale, 'challengeQuiz.liveUpdate')}</span>
+      </div>
+      <div className={styles.leaderboardList}>
+        {status === 'ready'
+          ? renderLeaderboardRows({ locale, rows: rows.slice(0, 5), rankMovementByParticipantId, myParticipantId })
+          : <QuizRankingNotice locale={locale} status={status} />}
+        {status === 'ready' && me && Number(me.rank) > 5
+          ? renderLeaderboardRows({ locale, rows: [me], myParticipantId })
+          : null}
       </div>
     </section>
   );
 }
 
-export function QuizFinalScreen({ locale, quiz }) {
+export function QuizQuestionResultScreen({
+  locale,
+  quiz,
+  myParticipantId = '',
+  mySelectedAnswerIndex = null,
+  isFacilitator = false,
+  nextInSeconds = null,
+  isLastQuestion = false,
+  onHostNext = null,
+}) {
+  const result = quiz?.latest_question_result || {};
+  const question = normalizeQuestion(result.question || quiz?.current_question, locale);
+  const optionCount = question.options.length;
+  const answerIndex = normalizeQuizAnswerIndex(result.correct_choice_index, optionCount) ?? question.correctAnswer;
+  const answers = Array.isArray(result.answers) ? result.answers : [];
+  const myServerAnswer = answers.find((entry) => String(entry.participant_id) === String(myParticipantId));
+  const myAnswerIndex = normalizeQuizAnswerIndex(myServerAnswer?.selected_option ?? mySelectedAnswerIndex, optionCount);
+  const hasMyAnswer = myAnswerIndex !== null;
+  const myAnswerIsCorrect = hasMyAnswer && answerIndex !== null && myAnswerIndex === answerIndex;
+  const myAnswerBadgeClass = !hasMyAnswer || answerIndex === null
+    ? styles.myAnswerBadgeNone
+    : myAnswerIsCorrect ? styles.myAnswerBadgeCorrect : styles.myAnswerBadgeIncorrect;
+  const myAnswerBadgeLabel = !hasMyAnswer
+    ? translate(locale, 'challengeQuiz.noAnswerSubmitted')
+    : answerIndex === null
+      ? translate(locale, 'challengeQuiz.yourAnswerWasSubmittedResultUnavailable')
+      : myAnswerIsCorrect
+        ? translate(locale, 'challengeQuiz.yourAnswerWasCorrect')
+        : translate(locale, 'challengeQuiz.yourAnswerWasIncorrect');
+  const explanationText = typeof result.explanation === 'string' ? result.explanation.trim() : '';
+  const reasonKey = result.reason === 'all_answered' ? 'challengeQuiz.revealAllAnswered'
+    : result.reason === 'skipped' ? 'challengeQuiz.revealSkipped'
+      : result.reason === 'timeout' ? 'challengeQuiz.revealTimeUp' : '';
+
+  return (
+    <section className={styles.screenCard}>
+      <div className={styles.questionMetaRow}>
+        {reasonKey ? <span className={styles.questionProgress}>{translate(locale, reasonKey)}</span> : null}
+        <span className={styles.phaseBadge}>{question.category}</span>
+      </div>
+      <h2 className={`${styles.screenTitle} ${styles.questionTitle}`} dir="auto">{question.title}</h2>
+
+      {!isFacilitator ? (
+        <p className={`${styles.myAnswerBadge} ${myAnswerBadgeClass}`} role="status">{myAnswerBadgeLabel}</p>
+      ) : null}
+
+      <div className={styles.answerGrid} role="list" aria-label={translate(locale, 'challengeQuiz.possibleAnswers')}>
+        {question.options.map((choice) => {
+          const isCorrect = answerIndex === choice.index;
+          const isMine = myAnswerIndex === choice.index;
+          const pickedBy = answers.filter((entry) => Number(entry.selected_option) === choice.index).length;
+          return (
+            <div
+              key={`${question.id}-${choice.index}`}
+              role="listitem"
+              className={`${styles.answerButton} ${styles.answerReveal} ${isCorrect ? styles.answerRevealCorrect : ''} ${isMine && !isCorrect ? styles.answerRevealWrong : ''} ${!isCorrect && !isMine ? styles.answerRevealMuted : ''}`}
+            >
+              <span className={styles.answerKey}>{isCorrect ? '✓' : ANSWER_KEYS[choice.index]}</span>
+              <span className={styles.answerRevealText}>
+                {choice.label}
+                {isCorrect ? <span className={styles.srOnly}>{` — ${translate(locale, 'challengeQuiz.correctAnswer')}`}</span> : null}
+                {isMine ? <span className={styles.answerRevealMine}>{translate(locale, 'challengeQuiz.yourChoice')}</span> : null}
+              </span>
+              {pickedBy > 0 ? <span className={styles.answerRevealCount}>{pickedBy}</span> : null}
+            </div>
+          );
+        })}
+      </div>
+
+      {explanationText ? (
+        <div className={styles.highlightPanel}>
+          <p className={styles.highlightKicker}>{translate(locale, 'challengeQuiz.didYouKnow')}</p>
+          <p className={styles.highlightExplanation} dir="auto">{explanationText}</p>
+        </div>
+      ) : null}
+
+      <div className={styles.revealAnswers}>
+        <h3 className={styles.revealAnswersTitle}>{translate(locale, 'challengeQuiz.whoAnsweredWhat')}</h3>
+        {answers.length > 0 ? (
+          <ul className={styles.revealAnswersList}>
+            {answers.map((entry) => {
+              const choice = normalizeQuizAnswerIndex(entry.selected_option, optionCount);
+              return (
+                <li key={entry.participant_id} className={`${styles.revealAnswerRow} ${entry.is_correct ? styles.revealAnswerRowCorrect : ''}`}>
+                  <span className={styles.revealAnswerName}>{entry.display_name}</span>
+                  <span className={styles.revealAnswerChoice}>{choice !== null ? ANSWER_KEYS[choice] : '–'}</span>
+                  <span className={styles.revealAnswerTime}>{formatSeconds(locale, entry.response_time_ms)}</span>
+                  <span className={styles.revealAnswerPoints} dir="ltr">{entry.is_correct ? translate(locale, 'challengeQuiz.pointsGained', { count: entry.points || 1 }) : ''}</span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className={styles.helperText}>{translate(locale, 'challengeQuiz.noOneAnswered')}</p>
+        )}
+      </div>
+
+      <div className={styles.hostActionRow}>
+        {Number.isFinite(nextInSeconds) && nextInSeconds >= 0 ? (
+          <span className={styles.nextCountdown} aria-live="off">
+            {translate(locale, isLastQuestion ? 'challengeQuiz.resultsIn' : 'challengeQuiz.nextQuestionIn', { seconds: nextInSeconds })}
+          </span>
+        ) : null}
+        {onHostNext ? (
+          <button type="button" className={styles.primaryButton} onClick={onHostNext}>
+            {translate(locale, 'challengeQuiz.hostNext')}
+          </button>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+function QuizPodium({ locale, standings }) {
+  const top = standings.slice(0, 3);
+  if (top.length === 0) return null;
+  // Ordre visuel classique : 2e, 1er, 3e.
+  const ordered = [top[1], top[0], top[2]].filter(Boolean);
+  return (
+    <div className={styles.podium} aria-label={translate(locale, 'challengeQuiz.podium')}>
+      {ordered.map((entry) => (
+        <div key={entry.participant_id} className={`${styles.podiumStep} ${styles[`podiumStep${entry.rank}`] || ''}`}>
+          <span className={styles.podiumMedal} aria-hidden="true">{getRankMedal(Number(entry.rank))}</span>
+          <strong className={styles.podiumName}>{entry.display_name}</strong>
+          <span className={styles.podiumScore}>{formatPoints(locale, entry.score)}</span>
+          <span className={styles.podiumBlock}>{entry.rank}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function QuizFunStats({ locale, stats }) {
+  if (!stats) return null;
+  const cards = [];
+  if (stats.fastest_answer) {
+    cards.push({
+      key: 'fastest',
+      icon: '⚡',
+      title: translate(locale, 'challengeQuiz.fastestAnswer'),
+      detail: translate(locale, 'challengeQuiz.fastestAnswerDetail', {
+        name: stats.fastest_answer.display_name,
+        seconds: formatNumber(Math.round(Number(stats.fastest_answer.response_time_ms || 0) / 100) / 10, locale, { maximumFractionDigits: 1 }),
+        question: Number(stats.fastest_answer.question_index || 0) + 1,
+      }),
+    });
+  }
+  if (stats.most_missed_question) {
+    cards.push({
+      key: 'missed',
+      icon: '🪤',
+      title: translate(locale, 'challengeQuiz.mostMissedQuestion'),
+      quote: stats.most_missed_question.question,
+      detail: translate(locale, 'challengeQuiz.mostMissedQuestionDetail', {
+        correct: stats.most_missed_question.correct_count,
+        players: stats.most_missed_question.player_count,
+        count: stats.most_missed_question.correct_count,
+      }),
+    });
+  }
+  if (stats.best_streak) {
+    cards.push({
+      key: 'streak',
+      icon: '🔥',
+      title: translate(locale, 'challengeQuiz.bestStreak'),
+      detail: translate(locale, 'challengeQuiz.bestStreakDetail', { name: stats.best_streak.display_name, count: stats.best_streak.streak }),
+    });
+  }
+  if (cards.length === 0) return null;
+  return (
+    <div className={styles.funStats}>
+      <h3>{translate(locale, 'challengeQuiz.funStats')}</h3>
+      <div className={styles.funStatsGrid}>
+        {cards.map((card) => (
+          <article key={card.key} className={styles.funStatCard}>
+            <span className={styles.funStatIcon} aria-hidden="true">{card.icon}</span>
+            <strong>{card.title}</strong>
+            {card.quote ? <p className={styles.funStatQuote} dir="auto">{card.quote}</p> : null}
+            <p className={styles.funStatDetail}>{card.detail}</p>
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function QuizFinalScreen({ locale, quiz, onRematch = null, rematchPending = false }) {
   const standings = Array.isArray(quiz.final_standings) ? quiz.final_standings : [];
   const status = quiz.final_standings_status || getQuizRankingStatus(quiz.final_standings, 'final_score');
   const questionHistory = Array.isArray(quiz.question_history) ? quiz.question_history : [];
@@ -258,21 +434,31 @@ export function QuizFinalScreen({ locale, quiz }) {
   return (
     <section className={styles.screenCard} data-debrief-content>
       <ChallengeDebriefHeading />
+      {winner ? <p className={styles.finalTitle}>{translate(locale, 'challengeQuiz.finalTitle')}</p> : null}
+      {status === 'ready' ? <QuizPodium locale={locale} standings={standings} /> : null}
 
       <div className={styles.finalSummaryGrid} data-debrief-metrics>
         <article className={styles.metricCard}><span>{translate(locale, 'challengeQuiz.participants')}</span><strong>{status === 'ready' ? totalPlayers : '-'}</strong></article>
         <article className={styles.metricCard} data-debrief-primary><span>{translate(locale, 'challengeQuiz.winner')}</span><strong data-metric-text>{winner?.display_name || '-'}</strong></article>
-        <article className={styles.metricCard}><span>{translate(locale, 'challengeQuiz.winningScore')}</span><strong>{winner ? `${winner.score} pts` : '-'}</strong></article>
+        <article className={styles.metricCard}><span>{translate(locale, 'challengeQuiz.winningScore')}</span><strong>{winner ? formatPoints(locale, winner.score) : '-'}</strong></article>
       </div>
+
+      <QuizFunStats locale={locale} stats={quiz.final_stats} />
+
+      {onRematch ? (
+        <div className={styles.hostActionRow}>
+          <button type="button" className={styles.primaryButton} onClick={onRematch} disabled={rematchPending}>
+            {translate(locale, rematchPending ? 'challengeQuiz.rematchPending' : 'challengeQuiz.rematch')}
+          </button>
+        </div>
+      ) : null}
 
       <div className={styles.finalRankingBlock}>
         <h3>{translate(locale, 'challengeQuiz.detailedRanking')}</h3>
         <div className={styles.rankingList}>
-          {status === 'ready' ? renderLeaderboardRows({
-            rows: standings,
-            rankMovementByParticipantId: {},
-            showMedals: false,
-          }) : <QuizRankingNotice locale={locale} status={status} />}
+          {status === 'ready'
+            ? renderLeaderboardRows({ locale, rows: standings, showMedals: false })
+            : <QuizRankingNotice locale={locale} status={status} />}
         </div>
       </div>
 
@@ -280,23 +466,18 @@ export function QuizFinalScreen({ locale, quiz }) {
         <ScoreBars rows={standings.map((entry) => ({ id: entry.participant_id, name: entry.display_name, score: entry.score }))} />
       ) : null}
 
-      <div className={styles.finalDebriefBlock}>
-        <h3>{translate(locale, 'challengeQuiz.finalDebrief')}</h3>
+      <details className={styles.finalDebriefBlock}>
+        <summary>{translate(locale, 'challengeQuiz.reviewQuestions')}</summary>
         <div className={styles.debriefList}>
           {questionHistory.length > 0 ? questionHistory.map((entry) => {
             const sourceQuestion = entry?.question || {};
             const title = String(sourceQuestion?.question || sourceQuestion?.text || translate(locale, 'challengeQuiz.questionUnavailable'));
-            const options = Array.isArray(sourceQuestion?.options)
-              ? sourceQuestion.options
-              : Array.isArray(sourceQuestion?.choices)
-                ? sourceQuestion.choices.map((choice) => String(choice?.label || ''))
-                : [];
+            const options = getQuizOptions(sourceQuestion);
             const answerIndex = normalizeQuizAnswerIndex(entry?.correct_choice_index, options.length)
               ?? normalizeQuizAnswerIndex(sourceQuestion?.correctAnswer, options.length);
             const answerLabel = Number.isInteger(answerIndex) && options[answerIndex]
-              ? `${String.fromCharCode(65 + answerIndex)}. ${String(options[answerIndex] || '')}`
-              : translate(locale, 'challengeQuiz.answerUnavailable2');
-
+              ? `${ANSWER_KEYS[answerIndex]}. ${String(options[answerIndex] || '')}`
+              : translate(locale, 'challengeQuiz.answerUnavailable');
             return (
               <article key={`${entry?.question_id || title}-${entry?.question_index || 0}`} className={styles.debriefCard}>
                 <p className={styles.debriefQuestion}>{`${translate(locale, 'challengeQuiz.question')} ${Number(entry?.question_index || 0) + 1}`}</p>
@@ -309,7 +490,7 @@ export function QuizFinalScreen({ locale, quiz }) {
             <p className={styles.helperText}>{translate(locale, 'challengeQuiz.questionRecapUnavailableForThisSession')}</p>
           )}
         </div>
-      </div>
+      </details>
     </section>
   );
 }

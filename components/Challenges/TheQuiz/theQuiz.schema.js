@@ -9,7 +9,6 @@ export const THE_QUIZ_PRESETS = Object.freeze([
 export const THE_QUIZ_STAGE_OPTIONS = Object.freeze([
   { id: 'lobby', label: 'Lobby' },
   { id: 'question_live', label: 'Question live' },
-  { id: 'leaderboard_live', label: 'Leaderboard live' },
   { id: 'question_result', label: 'Question result' },
   { id: 'final_score', label: 'Final score' },
 ]);

@@ -15,8 +15,8 @@ import ChallengeRulesPanel from '../ChallengeRulesPanel';
 import ChallengeHeader from '../ChallengeHeader';
 import ChallengePresentation from '../ChallengePresentation';
 import {
+  QuizCompactRanking,
   QuizFinalScreen,
-  QuizLeaderboardScreen,
   QuizQuestionResultScreen,
   QuizQuestionScreen,
 } from './TheQuizScreens';
@@ -75,27 +75,25 @@ function buildRankMap(entries = []) {
 export default function TheQuizChallenge({ runtimePayload, socket, context, onChallengeCompleted }) {
   const { locale, t } = useI18n();
   const rulesPreset = useMemo(() => getTheQuizRulesPreset(locale), [locale]);
-  const [forcedPhase, setForcedPhase] = useState('');
   const [displayedPhase, setDisplayedPhase] = useState('lobby');
   const [isPhaseFading, setIsPhaseFading] = useState(false);
   const [selectedAnswerIndex, setSelectedAnswerIndex] = useState(null);
   const [answerLocked, setAnswerLocked] = useState(false);
   const [remainingSeconds, setRemainingSeconds] = useState(0);
+  const [revealRemainingSeconds, setRevealRemainingSeconds] = useState(null);
+  const [rematchPending, setRematchPending] = useState(false);
   const [unreadChatPulse, setUnreadChatPulse] = useState(false);
   const [unreadChatCount, setUnreadChatCount] = useState(0);
   const [reconnectState, setReconnectState] = useState('connected');
-  const [transientQuestionResult, setTransientQuestionResult] = useState(null);
   const previousRanksRef = useRef({});
   const lastQuestionIdRef = useRef('');
   const submittedAnswersByQuestionIdRef = useRef({});
   const lastChatMessageIdRef = useRef('');
-  const localTransitionTimerRef = useRef(null);
   const phaseFadeTimerRef = useRef(null);
   const reconnectSeenDisconnectRef = useRef(false);
 
   const {
     state,
-    events,
     error,
     isFacilitator,
     emitEvent,
@@ -127,40 +125,23 @@ export default function TheQuizChallenge({ runtimePayload, socket, context, onCh
   );
 
   useEffect(() => {
-    if (!Array.isArray(events) || events.length === 0) return;
-    const latest = events[0];
-    const type = String(latest?.type || '').trim();
-    const payload = latest?.payload || {};
-
-    if (type === 'question_finished') {
-      setTransientQuestionResult(payload);
-      setForcedPhase('question_result');
-      if (localTransitionTimerRef.current) {
-        window.clearTimeout(localTransitionTimerRef.current);
-      }
-      localTransitionTimerRef.current = window.setTimeout(() => {
-        setForcedPhase('');
-      }, 10000);
-    }
-
-    if (type === 'question_started' || type === 'session_finished') {
-      if (localTransitionTimerRef.current) {
-        window.clearTimeout(localTransitionTimerRef.current);
-      }
-      setForcedPhase('');
-    }
-  }, [events]);
-
-  useEffect(() => {
     return () => {
-      if (localTransitionTimerRef.current) {
-        window.clearTimeout(localTransitionTimerRef.current);
-      }
       if (phaseFadeTimerRef.current) {
         window.clearTimeout(phaseFadeTimerRef.current);
       }
     };
   }, []);
+
+  // La revanche est en cours dès que le quiz quitte l'écran final ; on relâche le bouton en cas d'échec.
+  useEffect(() => {
+    if (!rematchPending) return undefined;
+    if (String(quiz?.phase || '') !== 'final_score') {
+      setRematchPending(false);
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setRematchPending(false), 8000);
+    return () => window.clearTimeout(timer);
+  }, [rematchPending, quiz?.phase]);
 
   useEffect(() => {
     const questionId = getQuestionId(quiz);
@@ -196,6 +177,22 @@ export default function TheQuizChallenge({ runtimePayload, socket, context, onCh
     const timer = window.setInterval(refreshRemaining, 250);
     return () => window.clearInterval(timer);
   }, [quiz?.paused_remaining_ms, quiz?.question_ends_at, quiz?.phase, quiz?.question_duration_seconds, quiz?.status]);
+
+  // Compte à rebours de la révélation, jusqu'à la question suivante.
+  useEffect(() => {
+    const endsAtValue = quiz?.latest_question_result?.next_at || quiz?.question_ends_at;
+    if (String(quiz?.phase || '') !== 'question_result' || String(quiz?.status || '') === 'paused' || !endsAtValue) {
+      setRevealRemainingSeconds(null);
+      return undefined;
+    }
+    function refreshReveal() {
+      const endMs = new Date(endsAtValue).getTime();
+      setRevealRemainingSeconds(Number.isFinite(endMs) ? Math.max(0, Math.ceil((endMs - Date.now()) / 1000)) : null);
+    }
+    refreshReveal();
+    const timer = window.setInterval(refreshReveal, 250);
+    return () => window.clearInterval(timer);
+  }, [quiz?.phase, quiz?.status, quiz?.question_ends_at, quiz?.latest_question_result?.next_at]);
 
   useEffect(() => {
     if (!socket || !socket.connected) return;
@@ -293,7 +290,7 @@ export default function TheQuizChallenge({ runtimePayload, socket, context, onCh
     return movement;
   }, [quiz.leaderboard]);
 
-  const activePhase = forcedPhase || String(quiz.phase || 'lobby');
+  const activePhase = String(quiz.phase || 'lobby');
 
   useEffect(() => {
     if (!displayedPhase) {
@@ -314,25 +311,8 @@ export default function TheQuizChallenge({ runtimePayload, socket, context, onCh
   }, [activePhase, displayedPhase]);
 
   const renderedPhase = displayedPhase || activePhase;
-  const phaseQuizView = useMemo(() => {
-    if (renderedPhase !== 'question_result' || !transientQuestionResult) return quiz;
-    return {
-      ...quiz,
-      current_question: transientQuestionResult?.question || quiz.current_question,
-      latest_question_result: {
-        ...(quiz.latest_question_result || {}),
-        ...(transientQuestionResult || {}),
-      },
-    };
-  }, [quiz, renderedPhase, transientQuestionResult]);
-
-  const participantsTotal = Math.max(
-    Number(quiz?.slot_count || 0),
-    Array.isArray(quiz?.participants) ? quiz.participants.length : 0,
-    Number(quiz?.connected_count || 0),
-    1
-  );
-  const participantsAnsweredCount = Number(quiz?.answer_count || 0);
+  const phaseQuizView = quiz;
+  const participantId = String(context?.userId || context?.participantId || runtimePayload?.context?.participantId || '');
   const isStarted = renderedPhase !== 'lobby';
   const connectedCount = Number(quiz?.connected_count || 0);
   const canStartQuiz = connectedCount >= 2;
@@ -355,17 +335,33 @@ export default function TheQuizChallenge({ runtimePayload, socket, context, onCh
     emitEvent(type, {});
   }
 
-  function handleSubmitAnswer() {
-    const index = normalizeQuizAnswerIndex(selectedAnswerIndex, getQuizOptions(quiz.current_question).length);
+  function handleHostNext() {
+    emitEvent('quiz.question.skip', {});
+  }
+
+  function handleRematch() {
+    if (rematchPending) return;
+    setRematchPending(true);
+    emitEvent('quiz.session.rematch', {});
+  }
+
+  // Un seul geste : toucher une réponse l'envoie et la verrouille.
+  function handleAnswer(rawIndex) {
+    const index = normalizeQuizAnswerIndex(rawIndex, getQuizOptions(quiz.current_question).length);
     if (index === null || answerLocked || answerAction.busy || activePhase !== 'question_live' || quiz?.status === 'paused' || isFacilitator || !socket?.connected) return;
     const questionId = getQuestionId(quiz);
-    const participantId = String(context?.userId || context?.participantId || runtimePayload?.context?.participantId || '');
+    setSelectedAnswerIndex(index);
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      try { navigator.vibrate(25); } catch { /* vibration non disponible */ }
+    }
     answerAction.run({
       type: 'quiz.answer.submit',
       payload: { selected_option: index },
       isAvailable: (snapshot) => snapshot?.quiz?.phase === 'question_live' && getQuestionId(snapshot.quiz) === questionId,
-      isConfirmed: () => false,
-      isConfirmedEvent: (packet) => packet?.type === 'answer_submitted' && packet.payload?.accepted === true && String(packet.payload.participant_id) === participantId && String(packet.payload.question_id) === questionId && Number(packet.payload.selected_option) === index,
+      isConfirmed: (snapshot) => getQuestionId(snapshot?.quiz) === questionId
+        && (snapshot?.quiz?.answered_participant_ids || []).map(String).includes(participantId),
+      // La salle apprend qui a répondu, jamais quoi : la confirmation porte sur le joueur et la question.
+      isConfirmedEvent: (packet) => packet?.type === 'answer_submitted' && packet.payload?.accepted === true && String(packet.payload.participant_id) === participantId && String(packet.payload.question_id) === questionId,
       onConfirmed: () => {
         submittedAnswersByQuestionIdRef.current[questionId] = index;
         setAnswerLocked(true);
@@ -373,11 +369,7 @@ export default function TheQuizChallenge({ runtimePayload, socket, context, onCh
     });
   }
 
-  const myResultQuestionId = String(
-    transientQuestionResult?.question_id
-    ?? quiz?.latest_question_result?.question_id
-    ?? ''
-  ) || getQuestionId(quiz);
+  const myResultQuestionId = String(quiz?.latest_question_result?.question_id ?? '') || getQuestionId(quiz);
   const mySelectedAnswerForResult = submittedAnswersByQuestionIdRef.current[myResultQuestionId];
 
   useEffect(() => {
@@ -390,18 +382,14 @@ export default function TheQuizChallenge({ runtimePayload, socket, context, onCh
         const index = normalizeQuizAnswerIndex(Number(key) - 1, getQuizOptions(quiz.current_question).length);
         if (index !== null) {
           event.preventDefault();
-          setSelectedAnswerIndex(index);
+          handleAnswer(index);
         }
-      }
-      if (key === 'Enter' && normalizeQuizAnswerIndex(selectedAnswerIndex, getQuizOptions(quiz.current_question).length) !== null) {
-        event.preventDefault();
-        handleSubmitAnswer();
       }
     }
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activePhase, isFacilitator, answerLocked, answerAction.busy, selectedAnswerIndex, quiz.current_question, socket]);
+  });
 
   function renderParticipantScreen() {
     if (renderedPhase === 'question_live') {
@@ -411,33 +399,38 @@ export default function TheQuizChallenge({ runtimePayload, socket, context, onCh
           quiz={phaseQuizView}
           isFacilitator={isFacilitator}
           selectedAnswerIndex={selectedAnswerIndex}
-          onSelectAnswer={setSelectedAnswerIndex}
+          onAnswer={handleAnswer}
           isAnswerLocked={answerLocked || answerAction.busy}
           isAnswerPending={answerAction.busy}
           isConnected={Boolean(socket?.connected) && quiz?.status !== 'paused'}
-          remainingSeconds={remainingSeconds}
-          totalSeconds={Number(quiz.question_duration_seconds || 30)}
-          participantsAnsweredCount={participantsAnsweredCount}
-          participantsTotal={participantsTotal}
-          onSubmitAnswer={handleSubmitAnswer}
+          myParticipantId={participantId}
+          onHostReveal={isFacilitator ? handleHostNext : null}
         />
       );
-    }
-    if (renderedPhase === 'leaderboard_live') {
-      return <QuizLeaderboardScreen locale={locale} quiz={phaseQuizView} rankMovementByParticipantId={rankMovementByParticipantId} />;
     }
     if (renderedPhase === 'question_result') {
       return (
         <QuizQuestionResultScreen
           locale={locale}
           quiz={phaseQuizView}
+          myParticipantId={participantId}
           mySelectedAnswerIndex={mySelectedAnswerForResult}
           isFacilitator={isFacilitator}
+          nextInSeconds={revealRemainingSeconds}
+          isLastQuestion={Number(quiz?.question_index || 0) + 1 >= Number(quiz?.question_count || 0)}
+          onHostNext={isFacilitator ? handleHostNext : null}
         />
       );
     }
     if (renderedPhase === 'final_score') {
-      return <QuizFinalScreen locale={locale} quiz={phaseQuizView} />;
+      return (
+        <QuizFinalScreen
+          locale={locale}
+          quiz={phaseQuizView}
+          onRematch={isFacilitator ? handleRematch : null}
+          rematchPending={rematchPending}
+        />
+      );
     }
 
     return (
@@ -445,12 +438,12 @@ export default function TheQuizChallenge({ runtimePayload, socket, context, onCh
         <div className={styles.screenHeader}>
           <div>
             <p className={styles.kicker}>The Quiz</p>
-            <h2 className={styles.screenTitle}>{t('challengeQuiz.realTimeSessionSetup')}</h2>
+            <h2 className={styles.screenTitle}>{t('challengeQuiz.lobbyTitle')}</h2>
           </div>
           <span className={styles.phaseBadge}>{t('challengeQuiz.ready')}</span>
         </div>
 
-        <p className={styles.helperText}>{t('challengeQuiz.theChallengeStartsAsSoonAs')}</p>
+        <p className={styles.helperText}>{t('challengeQuiz.lobbyHint')}</p>
       </section>
     );
   }
@@ -522,17 +515,6 @@ export default function TheQuizChallenge({ runtimePayload, socket, context, onCh
             )}
 
             {!isFacilitator && activePhase === 'question_live' ? <ChallengeActionFeedback feedback={answerAction.feedback} /> : null}
-            {!isFacilitator && activePhase === 'question_live' && answerLocked ? (
-              <div className={styles.autoTransitionHint} aria-live="polite">
-                {t('challengeQuiz.answerSubmittedNextQuestionWillAppear')}
-              </div>
-            ) : null}
-
-            {transientQuestionResult && activePhase === 'question_result' ? (
-              <div className={styles.autoTransitionHint} aria-live="polite">
-                {t('challengeQuiz.autoTransitionToTheNextQuestion')}
-              </div>
-            ) : null}
 
           </div>
 
@@ -572,20 +554,37 @@ export default function TheQuizChallenge({ runtimePayload, socket, context, onCh
                 </div>
 
                 {leaderboardVisible && renderedPhase !== 'final_score' ? (
-                  <QuizLeaderboardScreen locale={locale} quiz={phaseQuizView} rankMovementByParticipantId={rankMovementByParticipantId} />
+                  <QuizCompactRanking
+                    locale={locale}
+                    quiz={phaseQuizView}
+                    myParticipantId={participantId}
+                    collapsed={renderedPhase === 'question_live'}
+                    rankMovementByParticipantId={rankMovementByParticipantId}
+                  />
                 ) : null}
 
               </div>
             ) : renderedPhase !== 'final_score' ? (
-              <section className={styles.screenCard}>
-                <div className={styles.screenHeader}>
-                  <div>
-                    <p className={styles.kicker}>Chat</p>
-                    <h2 className={styles.screenTitle}>{t('challengeQuiz.chatDisabledForThisSession')}</h2>
+              <div className={styles.sideStack}>
+                <section className={styles.screenCard}>
+                  <div className={styles.screenHeader}>
+                    <div>
+                      <p className={styles.kicker}>{t('challengeQuiz.chat')}</p>
+                      <h2 className={styles.screenTitle}>{t('challengeQuiz.chatDisabledForThisSession')}</h2>
+                    </div>
                   </div>
-                </div>
-                <p className={styles.helperText}>{t('challengeQuiz.theChallengeStillKeepsRealTime')}</p>
-              </section>
+                  <p className={styles.helperText}>{t('challengeQuiz.theChallengeStillKeepsRealTime')}</p>
+                </section>
+                {leaderboardVisible ? (
+                  <QuizCompactRanking
+                    locale={locale}
+                    quiz={phaseQuizView}
+                    myParticipantId={participantId}
+                    collapsed={renderedPhase === 'question_live'}
+                    rankMovementByParticipantId={rankMovementByParticipantId}
+                  />
+                ) : null}
+              </div>
             ) : null}
           </aside>
         </section>
