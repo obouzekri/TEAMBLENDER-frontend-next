@@ -34,41 +34,23 @@ try {
         await dismissCookieBanner(page);
         await page.getByRole('heading', { name: question.question, exact: true }).waitFor();
         assert.equal(await page.getByText(locale === 'fr' ? 'Question live' : 'Live question', { exact: true }).count(), 0);
-        const submit = page.getByRole('button', { name: locale === 'fr' ? 'Valider ma réponse' : 'Submit my answer', exact: true });
+        const quizText = dictionary.challengeQuiz;
         const answers = page.getByRole('radio');
         const submissions = () => fixture.receivedEvents.filter((event) => event.type === 'quiz.answer.submit');
         assert.deepEqual(await answers.evaluateAll((items) => items.map((item) => item.getAttribute('aria-checked'))), ['false', 'false', 'false', 'false']);
-        assert.ok(await submit.isDisabled());
+        // Un seul geste : plus de bouton « Valider ma réponse ».
+        assert.equal(await page.locator('[class*="answerSubmitRow"]').count(), 0);
+        await page.getByText(quizText.tapToAnswer, { exact: true }).waitFor();
         await page.locator('body').click({ position: { x: 2, y: 2 } });
         await page.keyboard.press('Enter');
         await page.waitForTimeout(150);
         assert.deepEqual(submissions(), []);
-        await answers.nth(1).focus();
-        await answers.nth(1).press('Enter');
-        assert.equal(await answers.nth(1).getAttribute('aria-checked'), 'true');
-        const selectedBadge = page.getByText(locale === 'fr' ? 'Sélectionnée' : 'Selected', { exact: true });
-        await selectedBadge.waitFor();
-        const selectedBadgeColors = await selectedBadge.evaluate((node) => {
-          const luminance = (color) => {
-            const channels = color.match(/[\d.]+/g).slice(0, 3).map((value) => {
-              const normalized = Number(value) / 255;
-              return normalized <= 0.04045 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4;
-            });
-            return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
-          };
-          const style = getComputedStyle(node);
-          return [luminance(style.color), luminance(style.backgroundColor)];
-        });
-        const selectedBadgeContrast = (Math.max(...selectedBadgeColors) + 0.05) / (Math.min(...selectedBadgeColors) + 0.05);
-        assert.ok(selectedBadgeContrast >= 4.5, `Selected badge contrast: ${selectedBadgeContrast}`);
-        assert.ok(await submit.isEnabled());
-        assert.deepEqual(submissions(), []);
 
+        // Les raccourcis 1-4 ne s'appliquent pas dans le chat.
         await page.getByRole('button', { name: dictionary.chatCard.title, exact: true }).click();
         const chat = page.getByPlaceholder(dictionary.chatCard.placeholder);
         await chat.press('1');
         assert.equal(await chat.inputValue(), '1');
-        assert.equal(await answers.nth(1).getAttribute('aria-checked'), 'true');
         await chat.press('Enter');
         await page.waitForTimeout(150);
         assert.deepEqual(submissions(), []);
@@ -78,63 +60,91 @@ try {
         await page.waitForFunction((placeholder) => Array.from(document.querySelectorAll('input')).some((input) => input.placeholder === placeholder && input.value === ''), dictionary.chatCard.placeholder);
         await page.getByRole('button', { name: dictionary.chatCard.closeAria, exact: true }).click();
 
+        // La touche 3 envoie directement la réponse C, une seule fois.
         await page.locator('body').click({ position: { x: 2, y: 2 } });
         await page.keyboard.press('3');
-        assert.equal(await answers.nth(2).getAttribute('aria-checked'), 'true');
-        await page.keyboard.press('Enter');
         await page.waitForTimeout(150);
         assert.deepEqual(submissions().map((entry) => entry.payload.selected_option), [2]);
-        await page.keyboard.press('Enter');
-        assert.equal(submissions().length, 1);
-        await page.getByRole('status').filter({ hasText: dictionary.challengeAction.sending }).waitFor();
-        fixture.broadcast('answer_submitted', { participant_id: 2, question_id: 'q1', selected_option: 2, accepted: true });
+        assert.equal(await answers.nth(2).getAttribute('aria-checked'), 'true');
+        await page.keyboard.press('2');
         await page.waitForTimeout(150);
-        assert.equal(await page.getByRole('button', { name: locale === 'fr' ? 'Réponse confirmée' : 'Answer confirmed', exact: true }).count(), 0, 'Do not confirm another player');
+        assert.equal(submissions().length, 1);
+        await page.getByText(quizText.answerSending, { exact: true }).waitFor();
+        fixture.broadcast('answer_submitted', { participant_id: 2, question_id: 'q1', accepted: true, answer_count: 1 });
+        await page.waitForTimeout(150);
+        assert.equal(await page.getByText(quizText.answerSentAndLocked, { exact: true }).count(), 0, 'Do not confirm another player');
         fixture.broadcastError('Answer rejected');
         await page.getByRole('alert').filter({ hasText: 'Answer rejected' }).first().waitFor();
         assert.equal(await answers.nth(2).getAttribute('aria-checked'), 'true', 'Keep rejected answer selection');
         await page.getByRole('button', { name: dictionary.chatCard.retry, exact: true }).click();
         await page.waitForTimeout(150);
         assert.equal(submissions().length, 2);
-        fixture.broadcast('answer_submitted', { participant_id: 1, question_id: 'q1', selected_option: 2, accepted: true });
-        await page.getByRole('button', { name: locale === 'fr' ? 'Réponse confirmée' : 'Answer confirmed', exact: true }).waitFor();
+        fixture.broadcast('answer_submitted', { participant_id: 1, question_id: 'q1', accepted: true, answer_count: 2 });
+        await page.getByText(quizText.answerSentAndLocked, { exact: true }).waitFor();
+        await page.locator('[class*="answerRosterChipDone"]').filter({ hasText: 'Fixture Player' }).waitFor();
 
         const questionTwo = { ...question, id: 'q2', question: 'Fixture question two' };
         fixture.broadcast('quiz.state', { quiz: { ...baseQuiz, current_question: questionTwo } });
         await page.getByRole('heading', { name: questionTwo.question, exact: true }).waitFor();
-        assert.ok(await submit.isDisabled());
         assert.equal(await page.locator('[role="radio"][aria-checked="true"]').count(), 0);
+
+        // Révélation sans réponse : pas de bonne réponse inventée.
         fixture.broadcast('quiz.state', { quiz: {
           ...baseQuiz, phase: 'question_result', current_question: questionTwo,
-          latest_question_result: { question_id: 'q2', question: questionTwo, correct_choice_index: null },
+          latest_question_result: { question_id: 'q2', question: questionTwo, correct_choice_index: null, answers: [] },
         } });
-        assert.equal(await page.getByRole('heading', { name: locale === 'fr' ? 'Reveal de la bonne réponse et micro-débrief' : 'Reveal of the correct answer and short debrief', exact: true }).count(), 0);
         await page.getByRole('heading', { name: questionTwo.question, exact: true }).waitFor();
-        await page.getByText(locale === 'fr' ? 'Aucune réponse envoyée' : 'No answer submitted', { exact: true }).waitFor();
-        assert.equal(await page.getByText(/Bonne réponse: A\.|Correct answer: A\./).count(), 0);
-        const highlightPanel = page.locator('[class*="highlightPanel"]');
-        const answerRevealCard = page.locator('[class*="answerRevealCard"]');
-        assert.equal(await answerRevealCard.evaluate((node) => getComputedStyle(node).borderTopWidth), '0px', 'Correct answer should not have a second frame');
-        assert.notEqual(await highlightPanel.evaluate((node) => getComputedStyle(node).borderTopWidth), '0px', 'Keep a single frame around the answer');
+        await page.getByText(quizText.noAnswerSubmitted, { exact: true }).waitFor();
+        await page.getByText(quizText.noOneAnswered, { exact: true }).waitFor();
+        assert.equal(await page.locator('[class*="answerRevealCorrect"]').count(), 0);
+
+        // Révélation complète : bonne réponse en vert, la mienne en rouge, explication et réponses de chacun.
         fixture.broadcast('quiz.state', { quiz: {
           ...baseQuiz, phase: 'question_result', current_question: questionTwo,
-          latest_question_result: { question_id: 'q2', question: questionTwo, correct_choice_index: 1 },
+          latest_question_result: {
+            question_id: 'q2', question: questionTwo, correct_choice_index: 1, reason: 'timeout',
+            explanation: 'Fixture explanation', next_at: new Date(Date.now() + 9000).toISOString(),
+            answers: [
+              { participant_id: '2', display_name: 'Sam', selected_option: 1, is_correct: true, response_time_ms: 4100, points: 1 },
+              { participant_id: '1', display_name: 'Fixture Player', selected_option: 2, is_correct: false, response_time_ms: 2300, points: 0 },
+            ],
+          },
         } });
-        await page.getByText('B. Green', { exact: true }).waitFor();
+        await page.getByText(quizText.yourAnswerWasIncorrect, { exact: true }).waitFor();
+        await page.locator('[class*="answerRevealCorrect"]').filter({ hasText: 'Green' }).waitFor();
+        await page.locator('[class*="answerRevealWrong"]').filter({ hasText: 'Red' }).waitFor();
+        await page.getByText('Fixture explanation', { exact: true }).waitFor();
+        await page.locator('[class*="revealAnswerRowCorrect"]').filter({ hasText: 'Sam' }).filter({ hasText: '+1' }).waitFor();
+        await page.getByText(quizText.revealTimeUp, { exact: true }).waitFor();
+        await page.getByText(new RegExp(quizText.nextQuestionIn.replace('{seconds}', '\\d+'))).waitFor();
         assert.equal(await page.locator('[class*="leaderboardCard"]').count(), 0);
-        await page.getByText(locale === 'fr' ? 'Classement en attente : aucun score reçu pour le moment.' : 'Leaderboard pending: no scores received yet.', { exact: true }).first().waitFor();
+        await page.getByText(quizText.leaderboardPendingNoScoresReceivedYet, { exact: true }).first().waitFor();
 
         fixture.broadcast('quiz.state', { quiz: { ...baseQuiz, phase: 'final_score' } });
-        await page.getByText(locale === 'fr' ? 'Aucun score enregistré pour ce quiz.' : 'No scores recorded for this quiz.', { exact: true }).first().waitFor();
-        assert.equal(await page.getByText('4 pts', { exact: true }).count(), 0);
-        const metric = page.locator('[class*="metricCard"]').filter({ hasText: locale === 'fr' ? 'Score gagnant' : 'Winning score' });
+        await page.getByText(quizText.noScoresRecordedForThisQuiz, { exact: true }).first().waitFor();
+        const metric = page.locator('[class*="metricCard"]').filter({ hasText: quizText.winningScore });
         assert.equal(await metric.locator('strong').textContent(), '-');
         fixture.broadcast('quiz.state', { quiz: { ...baseQuiz, phase: 'final_score', final_standings: null, leaderboard: null } });
-        await page.getByText(locale === 'fr' ? 'Données du classement indisponibles.' : 'Leaderboard data unavailable.', { exact: true }).first().waitFor();
-        const row = { participant_id: '1', display_name: 'Fixture Player', score: 0, rank: 1 };
-        fixture.broadcast('quiz.state', { quiz: { ...baseQuiz, phase: 'final_score', final_standings: [row], leaderboard: [row] } });
-        await page.getByText('Fixture Player', { exact: true }).first().waitFor();
-        assert.ok(await page.getByText('0 pts', { exact: true }).count() > 0);
+        await page.getByText(quizText.leaderboardDataUnavailable, { exact: true }).first().waitFor();
+        const rows = [
+          { participant_id: '2', display_name: 'Sam', score: 3, rank: 1 },
+          { participant_id: '1', display_name: 'Fixture Player', score: 2, rank: 2 },
+          { participant_id: '3', display_name: 'Lina', score: 0, rank: 3 },
+        ];
+        fixture.broadcast('quiz.state', { quiz: {
+          ...baseQuiz, phase: 'final_score', final_standings: rows, leaderboard: rows,
+          final_stats: {
+            fastest_answer: { participant_id: '2', display_name: 'Sam', response_time_ms: 1800, question_index: 0 },
+            most_missed_question: { question_index: 1, question: 'Fixture question two', correct_count: 1, player_count: 3 },
+            best_streak: { participant_id: '2', display_name: 'Sam', streak: 3 },
+          },
+        } });
+        await page.locator('[class*="podium"]').filter({ hasText: 'Sam' }).first().waitFor();
+        await page.getByText(quizText.fastestAnswer, { exact: true }).waitFor();
+        await page.getByText(quizText.mostMissedQuestion, { exact: true }).waitFor();
+        await page.getByText(quizText.bestStreak, { exact: true }).waitFor();
+        assert.equal(await page.getByRole('button', { name: quizText.rematch, exact: true }).count(), 0, 'Only the host can start a rematch');
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Participant horizontal overflow');
         assert.equal(await page.getByText('Camille', { exact: true }).count(), 0);
         assert.deepEqual(errors, []);
       } finally {
@@ -172,16 +182,30 @@ try {
           });
           assert.ok(contrast >= 4.5, `Facilitator notice contrast: ${contrast}`);
           assert.equal(await page.getByRole('radio').count(), 0, 'Facilitator must not get answer controls');
-          assert.equal(await page.locator('[class*="answerSubmitRow"], [class*="answerSelectedBadge"], [class*="questionPromptPanel"]').count(), 0);
+          assert.equal(await page.locator('[class*="answerSubmitRow"], [class*="answerSelectedBadge"], [class*="questionPromptState"]').count(), 0);
           const options = page.getByRole('group', { name: locale === 'fr' ? 'Réponses possibles' : 'Possible answers', exact: true });
           assert.equal(await options.locator('[class*="answerReadOnly"]').count(), 4);
           await options.getByText('Green', { exact: true }).click();
           await page.keyboard.press('2');
           await page.keyboard.press('Enter');
           assert.equal(fixture.receivedEvents.filter((event) => event.type === 'quiz.answer.submit').length, 0);
+          const quizText = (locale === 'fr' ? fr : en).challengeQuiz;
+          await page.getByRole('button', { name: quizText.hostRevealNow, exact: true }).click();
+          assert.equal(fixture.receivedEvents.filter((event) => event.type === 'quiz.question.skip').length, 1);
           const text = await page.locator('body').innerText();
-          for (const label of ['Selected', 'Answer sent', 'Answer sent and locked', 'Sélectionnée', 'Réponse validée, verrouillée']) assert.ok(!text.includes(label), label);
+          for (const label of [quizText.tapToAnswer, quizText.answerSentAndLocked, quizText.answerSending]) assert.ok(!text.includes(label), label);
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Facilitator horizontal overflow');
+          fixture.broadcast('quiz.state', { quiz: {
+            ...baseQuiz, phase: 'question_result',
+            latest_question_result: { question_id: 'q1', question, correct_choice_index: 0, answers: [] },
+          } });
+          await page.getByRole('button', { name: quizText.hostNext, exact: true }).click();
+          assert.equal(fixture.receivedEvents.filter((event) => event.type === 'quiz.question.skip').length, 2);
+          const row = { participant_id: '1', display_name: 'Fixture Player', score: 1, rank: 1 };
+          fixture.broadcast('quiz.state', { quiz: { ...baseQuiz, phase: 'final_score', final_standings: [row], leaderboard: [row] } });
+          await page.getByRole('button', { name: quizText.rematch, exact: true }).click();
+          assert.equal(fixture.receivedEvents.filter((event) => event.type === 'quiz.session.rematch').length, 1);
+          await page.getByRole('button', { name: quizText.rematchPending, exact: true }).waitFor();
           assert.deepEqual(errors, []);
         } finally {
           await fixture.close();
