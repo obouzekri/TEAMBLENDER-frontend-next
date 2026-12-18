@@ -148,6 +148,7 @@ try {
         assert.equal(await page.getByRole('button', { name: quizText.rematch, exact: true }).count(), 0, 'Only the host can start a rematch');
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Participant horizontal overflow');
         assert.equal(await page.getByText('Camille', { exact: true }).count(), 0);
+        assert.equal(await page.getByRole('region', { name: dictionary.challengeQuiz.hostConsole.title }).count(), 0, 'Participants never get the host view');
         assert.deepEqual(errors, []);
       } finally {
         await fixture.close();
@@ -192,6 +193,34 @@ try {
           await page.keyboard.press('Enter');
           assert.equal(fixture.receivedEvents.filter((event) => event.type === 'quiz.answer.submit').length, 0);
           const quizText = (locale === 'fr' ? fr : en).challengeQuiz;
+
+          // Vue animateur : répartition en direct, bonne réponse et explication cachées par défaut.
+          const hostText = quizText.hostConsole;
+          const hostPanel = page.getByRole('region', { name: hostText.title, exact: true });
+          await hostPanel.waitFor();
+          await hostPanel.getByText(hostText.noAnswerYet, { exact: true }).waitFor();
+          fixture.broadcast('quiz.state', { quiz: {
+            ...baseQuiz,
+            participants: [...baseQuiz.participants, { participant_id: '2', display_name: 'Camille' }],
+            live_answers_by_participant: { 1: { selected_option: 1, response_time_ms: 2100 } },
+            answered_participant_ids: ['1'],
+            host_answer_key: { question_id: 'q1', correct_choice_index: 1, explanation: 'Fixture explanation to read aloud.' },
+          } });
+          const answeredLabel = hostText.answeredOf.one.replace('{answered}', '1').replace('{total}', '2');
+          await hostPanel.getByText(answeredLabel, { exact: true }).waitFor();
+          await hostPanel.getByText('Fixture Player', { exact: true }).waitFor();
+          assert.equal(await hostPanel.getByText('Fixture explanation to read aloud.').count(), 0, 'Answer hidden until the host shows it');
+          await hostPanel.getByRole('button', { name: hostText.showAnswer, exact: true }).click();
+          await hostPanel.getByText('Fixture explanation to read aloud.', { exact: true }).waitFor();
+          await hostPanel.getByText(hostText.readAloud, { exact: true }).waitFor();
+          assert.equal(await page.evaluate(() => localStorage.getItem('tb-quiz-host-answer')), '1');
+          await page.screenshot({ path: `/tmp/claude-0/s/930701690114/scratchpad/shots/host-${locale}-${theme}-${width}.png`, fullPage: true }).catch(() => {});
+          await hostPanel.getByRole('button', { name: hostText.hide, exact: true }).click();
+          assert.equal(await hostPanel.getByText('Fixture explanation to read aloud.').count(), 0);
+          await hostPanel.getByRole('button', { name: hostText.show, exact: true }).click();
+          await hostPanel.getByRole('button', { name: hostText.hideAnswer, exact: true }).click();
+          assert.equal(await hostPanel.getByText('Fixture explanation to read aloud.').count(), 0);
+
           await page.getByRole('button', { name: quizText.hostRevealNow, exact: true }).click();
           assert.equal(fixture.receivedEvents.filter((event) => event.type === 'quiz.question.skip').length, 1);
           const text = await page.locator('body').innerText();

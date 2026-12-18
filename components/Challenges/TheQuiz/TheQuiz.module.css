@@ -1534,3 +1534,178 @@
 :global(html[data-theme='light']) .rankPill {
   color: #0f172a;
 }
+
+/* Vue de l'animateur pendant une question (réponses en direct et fiche réponse). */
+.hostConsole {
+  display: grid;
+  gap: 14px;
+  margin-top: 16px;
+  padding: clamp(14px, 1.5vw, 18px);
+  border-radius: 20px;
+  border: 1px dashed rgba(66, 212, 248, 0.55);
+  background: var(--quiz-surface-elevated);
+  color: var(--quiz-text);
+}
+
+.hostConsoleHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.hostConsoleTitle {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.hostConsoleNote {
+  margin: 4px 0 0;
+  font-size: 0.85rem;
+  color: var(--quiz-text-muted);
+}
+
+.hostConsoleBody {
+  display: grid;
+  gap: 12px;
+}
+
+.hostConsoleSectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.9rem;
+  color: var(--quiz-text-muted);
+}
+
+.hostConsoleSectionHead h4 {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--quiz-text);
+}
+
+.hostDistribution {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hostDistributionRow {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  grid-template-areas:
+    'key label count'
+    'key bar bar'
+    'key names names';
+  align-items: center;
+  gap: 4px 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--quiz-border);
+}
+
+.hostDistributionRow > .answerKey {
+  grid-area: key;
+  align-self: start;
+}
+
+.hostDistributionRowCorrect {
+  border-color: rgba(34, 197, 94, 0.7);
+  box-shadow: inset 0 0 0 1px rgba(34, 197, 94, 0.3);
+}
+
+.hostDistributionLabel {
+  grid-area: label;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.hostCorrectTag {
+  margin-inline-start: 8px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: #86efac;
+}
+
+.hostDistributionCount {
+  grid-area: count;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hostDistributionBar {
+  grid-area: bar;
+  display: block;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+}
+
+.hostDistributionBar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--quiz-primary);
+  transition: width 0.3s ease;
+}
+
+.hostDistributionRowCorrect .hostDistributionBar span {
+  background: var(--quiz-accent);
+}
+
+.hostDistributionNames {
+  grid-area: names;
+  font-size: 0.82rem;
+  color: var(--quiz-text-muted);
+}
+
+.hostAnswerKey {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--quiz-border);
+  background: rgba(148, 163, 184, 0.06);
+}
+
+.hostAnswerLine,
+.hostExplanation {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.hostExplanation {
+  font-size: 1.02rem;
+}
+
+:global(html[data-theme='light']) .hostConsole {
+  border-color: #0891b2;
+}
+
+:global(html[data-theme='light']) .hostCorrectTag {
+  color: #15803d;
+}
+
+:global(html[data-theme='light']) .hostAnswerKey {
+  background: #ffffff;
+}
+
+@media (max-width: 640px) {
+  .hostConsoleHeader > button {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hostDistributionBar span {
+    transition: none;
+  }
+}
