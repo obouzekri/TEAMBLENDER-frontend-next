@@ -27,10 +27,17 @@ const challenges = [{
   objectives: 'cohesion', engine_key: 'the_quiz_v1', duration: '20 min', description: 'Quiz', engine_config: {},
 }];
 const pricingPlans = [{ id: 11, name: 'Essentiel', slug: 'essentiel', plan_code: 'team', price: 39, price_cents: 3900, currency: 'EUR', billing_cycle: 'monthly', is_active: true, highlighted: true, features: ['40 participants'], display_order: 2, localized_content: {} }];
+const quizQuestions = [{
+  id: 301, question: 'Question fixture du quiz ?', options: ['A1', 'B1', 'C1', 'D1'], correct_answer: 0, explanation: '', translations: {},
+  locales: ['fr'], source: 'bank', source_id: 'fixture-1', category: { slug: 'culture', label: 'Culture générale' }, difficulty: 'moyen',
+  is_active: true, stats: { quizzes: 2, answers: 10, correct: 6, success_rate: 60, avg_response_ms: 5000, distribution: [6, 2, 2, 0] },
+}];
 const landingBlocks = [{ block_key: 'hero_main', title: 'Titre', subtitle: 'Sous-titre', body: 'Texte', cta_label: 'Essayer', cta_href: '/signup', is_active: true, display_order: 1 }];
 
 function apiData(pathname) {
   if (pathname.endsWith('/users/me')) return admin;
+  if (pathname.endsWith('/quiz/admin/questions/stats')) return { questions: quizQuestions };
+  if (pathname.endsWith('/quiz/admin/stats')) return { sessions: { total: 3, finished: 2 } };
   if (pathname.endsWith('/auth/csrf-token')) return { csrfToken: 'admin-tabs' };
   if (pathname.endsWith('/users/pending')) return [users[2]];
   if (pathname.endsWith('/users')) return users;
@@ -96,6 +103,8 @@ try {
         await openTab(tab);
         assert.ok(await page.locator('.admin-main-shell h1').count(), `${locale}/${tab}: title missing`);
       }
+      await openTab('Quiz');
+      await page.getByText('Question fixture du quiz ?', { exact: true }).waitFor();
       await openTab('Challenges');
       assert.ok(await page.getByText('Quiz fixture', { exact: true }).count(), `${locale}: challenge list missing`);
 
@@ -120,7 +129,7 @@ try {
       assert.deepEqual(writes.slice(before), [{ method: 'DELETE', path: '/participants/22' }], `${locale}: delete must target one participant`);
 
       assert.deepEqual(errors, [], `${locale}: page errors`);
-      console.log(`PASS admin tabs ${locale}: 8 tabs, edit and save (${EDITS.length} forms), single participant delete`);
+      console.log(`PASS admin tabs ${locale}: 9 tabs, edit and save (${EDITS.length} forms), single participant delete`);
     } finally {
       await context.close();
     }

@@ -37,6 +37,7 @@ import UsersTab from './tabs/UsersTab';
 import ParticipantsTab from './tabs/ParticipantsTab';
 import SessionsTab from './tabs/SessionsTab';
 import ChallengesTab from './tabs/ChallengesTab';
+import QuizTab from './tabs/QuizTab';
 import PricingTab from './tabs/PricingTab';
 import LandingTab from './tabs/LandingTab';
 import { ensureAdminCatalogChallenges } from '@/lib/admin/challengeCatalog';
@@ -2304,6 +2305,7 @@ export default function AdminClient() {
     { id: 'participants', label: t('adminConsole.participants'), badge: null },
     { id: 'sessions', label: t('adminConsole.sessions'), badge: stats.activeSessions > 0 ? stats.activeSessions : null },
     { id: 'challenges', label: 'Challenges', badge: null },
+    { id: 'quiz', label: t('adminQuiz.tabLabel'), badge: null },
     { id: 'linkedin', label: t('adminConsole.linkedinPosts'), badge: null, href: withLocalePath('/admin/linkedin') },
     { id: 'billing', label: t('adminConsole.billing'), badge: null, href: withLocalePath('/admin/billing') },
     { id: 'pricing', label: t('adminConsole.pricing'), badge: stats.pricingPlans > 0 ? stats.pricingPlans : null },
@@ -2602,6 +2604,9 @@ export default function AdminClient() {
               toggleNewSessionMember={toggleNewSessionMember}
             />
           ) : null}
+
+          {/* ── QUIZ ── */}
+          {activeTab === 'quiz' ? <QuizTab locale={locale} t={t} /> : null}
 
           {/* ── CHALLENGES ── */}
           {activeTab === 'challenges' ? (

@@ -52,13 +52,14 @@
     "test:ux:shared": "node scripts/test-shared-platform-ux.mjs",
     "test:ux:debrief": "node scripts/test-debrief-ux.mjs",
     "test:ux:demo": "node scripts/test-demo-ux.mjs",
+    "test:unit:admin-quiz": "node scripts/test-admin-quiz-stats.mjs",
     "test:unit:runtime": "node scripts/test-runtime-dispatcher.mjs",
     "test:unit:demo": "node scripts/test-demo-scenario.mjs",
     "test:unit:escape-room": "node scripts/test-escape-room-structure.mjs",
     "test:unit:pricing": "node scripts/test-pricing-display.mjs && node scripts/test-pricing-content.mjs && node scripts/test-plan-limit.mjs",
     "test:ux:pricing": "node scripts/test-pricing-controls-ux.mjs",
     "test:ux:escape-room-ii": "node scripts/test-escape-room-ii-ux.mjs",
-    "test:unit": "npm run test:unit:i18n && npm run test:unit:vom && npm run test:unit:team-indicators && npm run test:unit:auth && npm run test:unit:builder && npm run test:unit:runtime && npm run test:unit:demo && npm run test:unit:escape-room && npm run test:unit:pricing && npm run test:unit:truthfulness && npm run test:unit:seo && npm run test:unit:build",
+    "test:unit": "npm run test:unit:i18n && npm run test:unit:vom && npm run test:unit:team-indicators && npm run test:unit:auth && npm run test:unit:builder && npm run test:unit:admin-quiz && npm run test:unit:runtime && npm run test:unit:demo && npm run test:unit:escape-room && npm run test:unit:pricing && npm run test:unit:truthfulness && npm run test:unit:seo && npm run test:unit:build",
     "test:integration:manager-participant": "node scripts/test-integration-manager-participant.mjs"
   },
   "dependencies": {
