@@ -1,9 +1,11 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import styles from './TheQuiz.module.css';
 import ChallengeDebriefHeading from '../ChallengeDebriefHeading';
 import ScoreBars from '../ScoreBars';
 import { getQuizOptions, getQuizRankingStatus, normalizeQuizAnswerIndex } from '@/lib/challenges/quiz-utils';
+import { buildHostDistribution, hostAnswerKeyFor } from '@/lib/challenges/quizHostConsole.mjs';
 import { translate } from '@/lib/i18n';
 import { formatNumber } from '@/lib/i18n/format';
 
@@ -198,6 +200,138 @@ export function QuizQuestionScreen({
           <button type="button" className={styles.secondaryButton} onClick={onHostReveal}>
             {translate(locale, 'challengeQuiz.hostRevealNow')}
           </button>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+const HOST_PANEL_STORAGE_KEY = 'tb-quiz-host-panel';
+const HOST_ANSWER_STORAGE_KEY = 'tb-quiz-host-answer';
+
+// Préférence de l'animateur gardée d'une question et d'une session à l'autre.
+function useStoredFlag(key, initial) {
+  const [value, setValue] = useState(initial);
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem(key);
+      if (stored === '1' || stored === '0') setValue(stored === '1');
+    } catch {
+      // Stockage indisponible : on garde la valeur par défaut.
+    }
+  }, [key]);
+  function update(next) {
+    setValue(next);
+    try {
+      window.localStorage.setItem(key, next ? '1' : '0');
+    } catch {
+      // Stockage indisponible : la préférence vaut pour cette page seulement.
+    }
+  }
+  return [value, update];
+}
+
+// Vue de l'animateur pendant une question : réponses en direct et fiche à lire à voix haute.
+// Le serveur ne l'envoie qu'à l'animateur ; la bonne réponse reste cachée tant qu'il ne l'affiche pas
+// (utile quand il partage son écran).
+export function QuizHostConsole({ locale, quiz }) {
+  const [panelOpen, setPanelOpen] = useStoredFlag(HOST_PANEL_STORAGE_KEY, true);
+  const [answerShown, setAnswerShown] = useStoredFlag(HOST_ANSWER_STORAGE_KEY, false);
+  const question = normalizeQuestion(quiz?.current_question, locale);
+  const distribution = buildHostDistribution({
+    liveAnswers: quiz?.live_answers_by_participant,
+    participants: quiz?.participants,
+    optionCount: question.options.length,
+  });
+  const answerKey = hostAnswerKeyFor(quiz);
+  const correctIndex = answerShown ? answerKey?.correctChoiceIndex ?? null : null;
+  const correctOption = answerKey && question.options[answerKey.correctChoiceIndex];
+  const panelId = `quiz-host-console-${question.id}`;
+
+  return (
+    <section className={styles.hostConsole} aria-labelledby={`${panelId}-title`}>
+      <div className={styles.hostConsoleHeader}>
+        <div>
+          <h3 id={`${panelId}-title`} className={styles.hostConsoleTitle}>{translate(locale, 'challengeQuiz.hostConsole.title')}</h3>
+          <p className={styles.hostConsoleNote}>{translate(locale, 'challengeQuiz.hostConsole.privacyNote')}</p>
+        </div>
+        <button
+          type="button"
+          className={styles.secondaryButton}
+          aria-expanded={panelOpen}
+          aria-controls={panelId}
+          onClick={() => setPanelOpen(!panelOpen)}
+        >
+          {translate(locale, panelOpen ? 'challengeQuiz.hostConsole.hide' : 'challengeQuiz.hostConsole.show')}
+        </button>
+      </div>
+
+      {panelOpen ? (
+        <div id={panelId} className={styles.hostConsoleBody}>
+          <div className={styles.hostConsoleSectionHead}>
+            <h4>{translate(locale, 'challengeQuiz.hostConsole.liveAnswers')}</h4>
+            <span aria-live="polite">
+              {translate(locale, 'challengeQuiz.hostConsole.answeredOf', {
+                answered: formatNumber(distribution.answered, locale),
+                total: formatNumber(distribution.total, locale),
+                count: distribution.answered,
+              })}
+            </span>
+          </div>
+          <ul className={styles.hostDistribution}>
+            {distribution.options.map((option) => {
+              const label = question.options[option.index]?.label || '';
+              const isCorrect = correctIndex === option.index;
+              return (
+                <li key={option.index} className={`${styles.hostDistributionRow} ${isCorrect ? styles.hostDistributionRowCorrect : ''}`}>
+                  <span className={styles.answerKey}>{isCorrect ? '✓' : ANSWER_KEYS[option.index]}</span>
+                  <span className={styles.hostDistributionLabel} dir="auto">
+                    {label}
+                    {isCorrect ? <span className={styles.hostCorrectTag}>{translate(locale, 'challengeQuiz.hostConsole.correctAnswer')}</span> : null}
+                  </span>
+                  <span className={styles.hostDistributionCount}>
+                    {translate(locale, 'challengeQuiz.hostConsole.share', {
+                      value: formatNumber(option.count, locale),
+                      percent: formatNumber(option.percent, locale),
+                    })}
+                  </span>
+                  <span className={styles.hostDistributionBar} aria-hidden="true">
+                    <span style={{ width: `${option.percent}%` }} />
+                  </span>
+                  {option.names.length > 0 ? (
+                    <span className={styles.hostDistributionNames}>{option.names.join(', ')}</span>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+          {distribution.answered === 0 ? (
+            <p className={styles.helperText}>{translate(locale, 'challengeQuiz.hostConsole.noAnswerYet')}</p>
+          ) : null}
+
+          <div className={styles.hostAnswerKey}>
+            {answerShown ? (
+              answerKey ? (
+                <>
+                  <p className={styles.hostAnswerLine}>
+                    <strong>{translate(locale, 'challengeQuiz.hostConsole.correctAnswer')}</strong>{' '}
+                    <span dir="auto">{correctOption ? `${ANSWER_KEYS[correctOption.index]}. ${correctOption.label}` : '–'}</span>
+                  </p>
+                  <p className={styles.highlightKicker}>{translate(locale, 'challengeQuiz.hostConsole.readAloud')}</p>
+                  <p className={styles.hostExplanation} dir="auto">
+                    {answerKey.explanation || translate(locale, 'challengeQuiz.hostConsole.noExplanation')}
+                  </p>
+                </>
+              ) : (
+                <p className={styles.helperText}>{translate(locale, 'challengeQuiz.hostConsole.answerKeyPending')}</p>
+              )
+            ) : (
+              <p className={styles.helperText}>{translate(locale, 'challengeQuiz.hostConsole.answerHidden')}</p>
+            )}
+            <button type="button" className={styles.secondaryButton} aria-pressed={answerShown} onClick={() => setAnswerShown(!answerShown)}>
+              {translate(locale, answerShown ? 'challengeQuiz.hostConsole.hideAnswer' : 'challengeQuiz.hostConsole.showAnswer')}
+            </button>
+          </div>
         </div>
       ) : null}
     </section>

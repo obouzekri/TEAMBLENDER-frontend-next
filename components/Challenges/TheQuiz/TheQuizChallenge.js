@@ -17,6 +17,7 @@ import ChallengePresentation from '../ChallengePresentation';
 import {
   QuizCompactRanking,
   QuizFinalScreen,
+  QuizHostConsole,
   QuizQuestionResultScreen,
   QuizQuestionScreen,
 } from './TheQuizScreens';
@@ -513,6 +514,10 @@ export default function TheQuizChallenge({ runtimePayload, socket, context, onCh
                 {renderParticipantScreen()}
               </div>
             )}
+
+            {isFacilitator && isStarted && renderedPhase === 'question_live' ? (
+              <QuizHostConsole locale={locale} quiz={phaseQuizView} />
+            ) : null}
 
             {!isFacilitator && activePhase === 'question_live' ? <ChallengeActionFeedback feedback={answerAction.feedback} /> : null}
 
