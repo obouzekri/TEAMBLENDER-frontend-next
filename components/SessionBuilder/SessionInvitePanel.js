@@ -5,13 +5,17 @@ import {
   Copy,
   Link2,
   Mail,
+  Share2,
 } from 'lucide-react';
 
 // Code et lien d’invitation de la session : rendu seul, état et actions restent dans SessionBuilder.
 export default function SessionInvitePanel({
+  canNativeShare,
   handleCopyInviteValue,
+  handleShareInvite,
   inviteCopyState,
   inviteLink,
+  inviteMailtoHref,
   inviteMessage,
   sessionInvite,
   t,
@@ -36,14 +40,33 @@ export default function SessionInvitePanel({
             : t('sessionBuilder.copyInviteCode')}
         </button>
       </div>
-      <div className="mt-3 flex justify-center">
+      <div className="mt-3 flex flex-wrap justify-center gap-2">
+        {canNativeShare ? (
+          <button
+            type="button"
+            className="inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-strong)] px-5 py-3 text-center text-sm font-bold text-white shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-strong)] disabled:cursor-not-allowed disabled:opacity-45"
+            onClick={handleShareInvite}
+            disabled={!inviteMessage}
+          >
+            <Share2 size={17} aria-hidden="true" />
+            {t('sessionBuilder.shareInvite')}
+          </button>
+        ) : null}
+        <a
+          className={`inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-xl border border-[var(--accent-strong)] px-5 py-3 text-center text-sm font-bold text-[var(--accent-strong)] transition-colors hover:bg-[var(--surface-panel-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-strong)] ${inviteMailtoHref ? '' : 'pointer-events-none opacity-45'}`}
+          href={inviteMailtoHref || undefined}
+          aria-disabled={!inviteMailtoHref}
+        >
+          <Mail size={17} aria-hidden="true" />
+          {t('sessionBuilder.emailInvite')}
+        </a>
         <button
           type="button"
           className="inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-strong)] px-5 py-3 text-center text-sm font-bold text-white shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-strong)] disabled:cursor-not-allowed disabled:opacity-45"
           onClick={() => handleCopyInviteValue(inviteMessage, 'invite')}
           disabled={!inviteMessage}
         >
-          {inviteCopyState === 'invite' ? <Check size={17} aria-hidden="true" /> : <Mail size={17} aria-hidden="true" />}
+          {inviteCopyState === 'invite' ? <Check size={17} aria-hidden="true" /> : <Copy size={17} aria-hidden="true" />}
           {inviteCopyState === 'invite'
             ? t('sessionBuilder.inviteCopied')
             : t('sessionBuilder.copyInvite')}
