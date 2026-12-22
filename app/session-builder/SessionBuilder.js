@@ -651,6 +651,26 @@ export default function SessionBuilder() {
     [showErrorToast, showSuccessToast, t]
   );
 
+  const [canNativeShare, setCanNativeShare] = useState(false);
+  useEffect(() => {
+    setCanNativeShare(typeof navigator !== 'undefined' && typeof navigator.share === 'function');
+  }, []);
+
+  const handleShareInvite = useCallback(async () => {
+    if (!inviteMessage || typeof navigator === 'undefined' || typeof navigator.share !== 'function') return;
+    try {
+      await navigator.share({ title: t('sessionBuilder.inviteEmailSubject'), text: inviteMessage });
+    } catch (error) {
+      // AbortError : l'utilisateur a fermé la feuille de partage, ce n'est pas une erreur.
+      if (error?.name !== 'AbortError') showErrorToast(t('sessionBuilder.inviteCopyFailed'));
+    }
+  }, [inviteMessage, showErrorToast, t]);
+
+  const inviteMailtoHref = useMemo(() => {
+    if (!inviteMessage) return '';
+    return `mailto:?subject=${encodeURIComponent(t('sessionBuilder.inviteEmailSubject'))}&body=${encodeURIComponent(inviteMessage)}`;
+  }, [inviteMessage, t]);
+
   const handleLaunchSession = useCallback(async () => {
     if (!selectedChallenges.length || isLaunching) {
       return;
@@ -1338,7 +1358,10 @@ export default function SessionBuilder() {
 
   const invitePanel = sessionId ? (
     <SessionInvitePanel
+      canNativeShare={canNativeShare}
       handleCopyInviteValue={handleCopyInviteValue}
+      handleShareInvite={handleShareInvite}
+      inviteMailtoHref={inviteMailtoHref}
       inviteCopyState={inviteCopyState}
       inviteLink={inviteLink}
       inviteMessage={inviteMessage}
